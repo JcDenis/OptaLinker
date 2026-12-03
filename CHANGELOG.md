@@ -26,6 +26,7 @@ OptaLinker 1.4.1 - dev
 * Forbid OptaLinker singleton copy (use OptaLinker &linker = OptaLinker::getInstance();)
 * Maintain Ethernet DHCP lease
 * Fix library.properties version, fix release workflow, update README and Modbus documentation
+* Update OTA examples to 1.4.1
 
 OptaLinker 1.4.0 - 2026.11.04
 =============================
