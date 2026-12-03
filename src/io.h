@@ -313,7 +313,7 @@ public:
     }
     for (uint8_t i = 0; i < 4; i++) {
       _expansion[0].output[i].exists = 1;
-      _expansion[0].input[i].type = IoRelay;
+      _expansion[0].output[i].type = IoRelay;
     }
 
     // initialize expansions io
@@ -332,7 +332,7 @@ public:
           }
           for (uint8_t i = 0; i < OPTA_DIGITAL_OUT_NUM; i++) {
             _expansion[e].output[i].exists = 1;
-            _expansion[e].input[i].type = IoRelay;
+            _expansion[e].output[i].type = IoRelay;
           }
           break;
 
@@ -344,7 +344,7 @@ public:
           }
           for (uint8_t i = 0; i < OPTA_DIGITAL_OUT_NUM; i++) {
             _expansion[e].output[i].exists = 1;
-            _expansion[e].input[i].type = IoRelay;
+            _expansion[e].output[i].type = IoDigital; // solid state output
           }
           break;
 

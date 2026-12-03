@@ -504,7 +504,7 @@ public:
 
       ExpansionStruct *expansion = io.getExpansions();
       if (expansion[e].exists) {
-        publishIo(_baseTopic + "output/", expansion[e].input[i], true);
+        publishIo(_baseTopic + "output/", expansion[e].output[i], true);
       }
   }
 

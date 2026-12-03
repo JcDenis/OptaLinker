@@ -411,6 +411,7 @@ constexpr char LabelNetworkEthernetDisconnect[] = "Ethernet cable disconnected";
 constexpr char LabelNetworkSta[]                = "Connecting Wifi Standard network";
 constexpr char LabelNetworkStaFail[]            = "Failed to connect Wifi";
 constexpr char LabelNetworkStaSuccess[]         = "Wifi connected";
+constexpr char LabelNetworkStaDisconnect[]      = "Wifi disconnected";
 
 // Clock
 constexpr char LabelClockServer[]        = "Using NTP server: ";

@@ -122,8 +122,8 @@ private:
 
 	  String netApSsid = config.getNetworkSsid();
 	  String netApPass = config.getNetworkPassword();
-	  char ssid[32];
-	  char pass[32];
+	  char ssid[33]; // SSID: up to 32 chars
+	  char pass[64]; // WPA2 passphrase: up to 63 chars
 	  netApSsid.toCharArray(ssid, sizeof(ssid));
 	  netApPass.toCharArray(pass, sizeof(pass));
 
@@ -250,6 +250,12 @@ public:
 	      _isConnected = 1;
 	    }
 	  } else if (isStandard()) {
+	    // Detect Wifi connection lost to retry connection
+	    if (isConnected() && WiFi.status() != WL_CONNECTED) {
+	      monitor.setMessage(LabelNetworkStaDisconnect, MonitorWarning);
+	      _isConnected = 0;
+	      _lastRetry = 0;
+	    }
 	    if (!isConnected() && isPoll(_lastRetry)) {
 	      _lastRetry = state.getTime();
 	      connectStandard();
