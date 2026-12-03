@@ -57,17 +57,18 @@ Length: 11
 * 10000 ~ 10000 : T1 : NC : One Expansion structure length
 * 10001 ~ 10001 : T1 : NC : One Input or Output structure length
 * 10002 ~ 10002 : T1 : NC : Firmware start address
-* 10003 ~ 10003 : T1 : NC : Device start address
-* 10004 ~ 10004 : T1 : NC : Network start address
-* 10005 ~ 10005 : T1 : NC : RS485 start address
-* 10006 ~ 10006 : T1 : NC : Modbus start address
-* 10007 ~ 10007 : T1 : NC : MQTT start address
-* 10008 ~ 10008 : T1 : NC : Expansions start address
-* 10009 ~ 10009 : T1 : NC : Inputs start address
-* 10010 ~ 10010 : T1 : NC : Ouputs start address
+* 10003 ~ 10003 : T1 : NC : Expansions start address
+* 10004 ~ 10004 : T1 : NC : Inputs start address
+* 10005 ~ 10005 : T1 : NC : Ouputs start address
+* 10006 ~ 10006 : T1 : NC : Device start address
+* 10007 ~ 10007 : T1 : NC : Network start address
+* 10008 ~ 10008 : T1 : NC : RS485 start address
+* 10009 ~ 10009 : T1 : NC : Modbus start address
+* 10010 ~ 10010 : T1 : NC : MQTT start address
 
 Structure length is used for each input, output, expansion definition. 
 This means for example that definiton of expansion 0 input 1 starts at address of expansion 0 input 0 + structure length.
+Each expansion has 16 input slots and 8 output slots, even if it has less inputs or outputs.
 
 Values are group by usage at starting addresses:
 
@@ -80,7 +81,7 @@ Values are group by usage at starting addresses:
 * 10330 : MQTT
 * 10490 : Expansions
 * 10820 : Inputs
-* 11140 : Outpus
+* 12740 : Outputs (11140 before OptaLinker 1.4.1)
 
 These groups starting addresses could change at any time on Firmware release. 
 Use Groups address to check up-to-date starting addresses and "Structure length" to jump from Expansion/IO to another.
@@ -212,11 +213,11 @@ Length: 19 (one input)
 * 10828 ~ 10829 : T2 : NC : Expansion 0 Input 0 last reset time.
 * 10830 ~ 10831 : T2 : NC : Expansion 0 Input 0 total pulse count.
 * 10832 ~ 10833 : T2 : NC : Expansion 0 Input 0 parial pulse count.
-* 10834 ~ 10835 : T2 : NC : Expansion 0 Input 0 total time of high level in ms.
-* 10836 ~ 10837 : T2 : NC : Expansion 0 Input 0 partial time of high level in ms.
+* 10834 ~ 10835 : T2 : NC : Expansion 0 Input 0 total time of high level in seconds.
+* 10836 ~ 10837 : T2 : NC : Expansion 0 Input 0 partial time of high level in seconds.
 * 10838 ~ 10838 : T1 : CH : Expansion 0 Input 0 partial counter reset. Set it to 1 in Holding Registers to reset partial counters. (pulse and high)
 
-* 10820 + "Expansion x * register 10001 value" + "Input y * register 10001 value" ~ ... : T1 : NC : Expension x Input y exists
+* 10820 + (("Expansion x" * 16) + "Input y") * "register 10001 value" ~ ... : T1 : NC : Expension x Input y exists
 * ...
 
 As of now, expansions could have maximum of 16 inputs, so there are 16 groups of inputs per expansion in Registers. 
@@ -235,7 +236,17 @@ Input Type can be:
 
 ### Outputs
 
-Same as input with starting address at 11140.
+Same as input with starting address at 12740 and 8 outputs per expansion:
+
+* 12740 + (("Expansion x" * 8) + "Output y") * "register 10001 value" ~ ... : T1 : NC : Expension x Output y exists
+
+
+## Discrete Inputs and Coils
+
+Discrete Inputs and Coils are addressed by IO UID ("expansion num" * 100 + "io num"):
+
+* Discrete Input 0 is I0.0 (main board first input), Discrete Input 203 is I2.3.
+* Coil 2 is O0.2 (main board third output), Coil 103 is O1.3. Write a Coil to command an output.
 
 ## Example
 

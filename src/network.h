@@ -62,6 +62,11 @@ private:
   uint32_t _lastRetry = 0;
 
   /**
+   * Last DHCP lease maintain time.
+   */
+  uint32_t _lastMaintain = 0;
+
+  /**
    * First Wifi Acces Point test.
    */
   uint8_t _apFirstLoop = 1;
@@ -228,14 +233,15 @@ public:
 
   uint8_t loop() {
 	  if (isEthernet()) {
-	    // Mauvaise condition
+	    // Retry connection
 	    if (!isConnected() && isPoll(_lastRetry)) {
 	      _lastRetry = state.getTime();
-	      if (isConnected()) {
-	        Ethernet.maintain();
-	      } else {
-	        connectEthernet();
-	      }
+	      connectEthernet();
+	    }
+	    // Maintain DHCP lease
+	    if (isConnected() && config.getNetworkDhcp() && isPoll(_lastMaintain)) {
+	      _lastMaintain = state.getTime();
+	      Ethernet.maintain();
 	    }
 	    if (!isConnected() && Ethernet.linkStatus() == LinkON) {
 	      monitor.setMessage(LabelNetworkEthernetConnect, MonitorInfo);

@@ -294,7 +294,7 @@ private:
    * Construct OptaLinker instance and construct library modules.
    */
   OptaLinker() {
-    version  = new OptaLinkerVersion(1, 4, 0);
+    version  = new OptaLinkerVersion(1, 4, 1);
     state    = new OptaLinkerState();
     monitor  = new OptaLinkerMonitor(*state);
     board    = new OptaLinkerBoard(*state, *monitor);
@@ -472,8 +472,8 @@ private:
                 ol.version->setOtaState(OtaFail);
 
               } else {
-                // Bad way to check if we use ssl
-                bool ssl = strstr(otaUrl.c_str(), "https") != NULL;
+                // Check if we use ssl
+                bool ssl = otaUrl.startsWith("https://");
 
                 // Download
                 ol.monitor->setMessage(LabelUpdateDownload + otaUrl, MonitorInfo);

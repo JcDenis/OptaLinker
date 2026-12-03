@@ -4,6 +4,29 @@ TODO
 * Add full MQTT OTA update (missing binary)
 * Add full HTTP OTA update (missing version)
 
+OptaLinker 1.4.1 - dev
+======================
+* Fix expansion output command switching wrong output (O1.1 switched O1.0)
+* Fix solid state expansion (D16O8S) outputs never switched
+* Fix out of bounds memory write when resetting ALL IO counters with expansions
+* Fix MQTT client ID (wrong or garbage client ID for device ID > 0)
+* Change Modbus outputs registers start address to 12740 to fix inputs/outputs registers overlap with expansions (BC)
+* Fix Modbus discrete inputs and coils range for expansions (addressed by IO UID)
+* Fix MQTT "output/get" publishing input values
+* Fix outputs type (relay or solid state)
+* Fix Wifi STA reconnection when Wifi connection is lost
+* Fix Wifi password truncated to 31 chars
+* Fix web server request parsing and basic auth with long user/password
+* Fix web configuration form body read (use Content-Length) and restore config on invalid form
+* Fix favicon
+* Fix high/low timers accuracy: count real elapsed time instead of loop polls
+* Fix MQTT output state change from MQTT not published
+* Add MQTT publish QoS setter (setPublishQos), increase MQTT buffer to 512 bytes
+* Use rtos::Mutex for thread lock, lock web server against OTA thread
+* Forbid OptaLinker singleton copy (use OptaLinker &linker = OptaLinker::getInstance();)
+* Maintain Ethernet DHCP lease
+* Fix library.properties version, fix release workflow, update README and Modbus documentation
+
 OptaLinker 1.4.0 - 2026.11.04
 =============================
 * Add button to web interface to reset ALL IO counters

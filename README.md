@@ -91,7 +91,6 @@ These commands are not case sensitive.
 * `print config ` 	: Send to serial monitor the contents of device configuration backup file
 * `print io`		: Send to serial monitor the contents of io backup file
 * `print store`		: Send to serial monitor the list of flash memory stored file
-* `print boot` 		: Send to serial the number of time device reboot
 * `print loop`    	: Send to serial monitor the number of loops per second
 * `print ip`      	: Send to serial monitor the device IPv4 address
 * `print boot`    	: Send to serial monitor the number of boot of the device
@@ -99,6 +98,7 @@ These commands are not case sensitive.
 * `switch wifi`    	: Switch Wifi/Ethernet mode in configuration
 * `print time`		: Send to serial monitor the device time
 * `update time` 	: Query NTP server to update device local time
+* `check ota`		: Send to serial monitor OTA state and version, and request an OTA update check
 * `flash memory`  	: Create/format partitions and reboot
 * `reset config` 	: Reset to default device configuration and reboot
 * `reset io`	 	: Rest IO values to default and reboot
@@ -110,46 +110,58 @@ You should do a `REBOOT` after `SWITCH DHCP`, `SWITCH WIFI` actions to take effe
 
 ### MQTT
 
-This library has MQTT client that supports MQTT 3.3.1 and broker with password credentials.
+This library has MQTT client that supports MQTT 3.1.1 and broker with password credentials.
 
 MQTT broker IP, port, user, password, topic, delay can be configured through web server interface (recommanded) or define.h file.
 
 Publishing inputs statistics topics:
-* `<base_topic>/<device_id>/input/x/state` The digital state of the input
-* `<base_topic>/<device_id>/input/x/voltage` The voltage of the input
-* `<base_topic>/<device_id>/input/x/pulse` The total number of pulse of the input
-* `<base_topic>/<device_id>/input/x/partialPulse` The partial number of pulse of the input (resetable)
-* `<base_topic>/<device_id>/input/x/high` The total time (ms) of high level of the input
-* `<base_topic>/<device_id>/input/x/partialHigh` The partial time (ms) of high level of the input (resetable)
+* `<base_topic><device_id>/input/state/x` The digital state of the input
+* `<base_topic><device_id>/input/voltage/x` The voltage (mV) of the input
+* `<base_topic><device_id>/input/pulse/x` The total number of pulse of the input
+* `<base_topic><device_id>/input/partialPulse/x` The partial number of pulse of the input (resetable)
+* `<base_topic><device_id>/input/high/x` The total time (s) of high level of the input
+* `<base_topic><device_id>/input/partialHigh/x` The partial time (s) of high level of the input (resetable)
+* `<base_topic><device_id>/input/low/x` The total time (s) of low level of the input
+* `<base_topic><device_id>/input/partialLow/x` The partial time (s) of low level of the input (resetable)
+
+On state change, `state` and `voltage` are always published, `pulse` and `partialPulse` on high state, timers on low state. 
+Timers are also refreshed every minute.
 
 Publishing outputs statistics topics:
-* `<base_topic>/<device_id>/output/x/state` The digital state of the output
-* `<base_topic>/<device_id>/output/x/voltage` The voltage of the output (not implemented)
-* `<base_topic>/<device_id>/output/x/pulse` The total number of pulse of the output
-* `<base_topic>/<device_id>/output/x/partialPulse` The partial number of pulse of the output (resetable)
-* `<base_topic>/<device_id>/output/x/high` The total time (ms) of high level of the output
-* `<base_topic>/<device_id>/output/x/partialHigh` The partial time (ms) of high level of the output (resetable)
+* `<base_topic><device_id>/output/state/x` The digital state of the output
+* `<base_topic><device_id>/output/voltage/x` The voltage of the output (not implemented)
+* `<base_topic><device_id>/output/pulse/x` The total number of pulse of the output
+* `<base_topic><device_id>/output/partialPulse/x` The partial number of pulse of the output (resetable)
+* `<base_topic><device_id>/output/high/x` The total time (s) of high level of the output
+* `<base_topic><device_id>/output/partialHigh/x` The partial time (s) of high level of the output (resetable)
+* `<base_topic><device_id>/output/low/x` The total time (s) of low level of the output
+* `<base_topic><device_id>/output/partialLow/x` The partial time (s) of low level of the output (resetable)
 
 Publishing device informations topics:
-* `<base_topic>/<device_id>/device/type` The human readable device type (Opta Lite...)
-* `<base_topic>/<device_id>/device/ip` The device IPv4 address
-* `<base_topic>/<device_id>/device/revision` The device OptaLinker library version
-* `<base_topic>/<device_id>/rs485` The RS485 received values
-* `<base_topic>/<device_id>/watchdog` The device watchdog send a timestamp every minute
+* `<base_topic><device_id>/device/type` The human readable device type (Opta Lite...)
+* `<base_topic><device_id>/device/ip` The device IPv4 address
+* `<base_topic><device_id>/device/revision` The device OptaLinker library version (in form of concat version like 10401)
+* `<base_topic><device_id>/device/ota` The device OTA update state (0 = none, 1 = requested, 2 = up to date, 3 = success, 4 = ongoing, 5 = failed)
+* `<base_topic><device_id>/rs485` The RS485 received values
+* `<base_topic><device_id>/watchdog` The device watchdog send a timestamp every minute
 
 Command output state and device counters and device information topics:
-* `<base_topic>/<device_id>/input/get = x` To update MQTT value for an input
-* `<base_topic>/<device_id>/input/reset = x` To reset partial counters for an input
-* `<base_topic>/<device_id>/output/get = x` To update MQTT value for an output
-* `<base_topic>/<device_id>/output/reset = x` To reset partial counters for an ouput
-* `<base_topic>/<device_id>/output/set/x` To set state of an output with value `0` = OFF, `1` = ON
-* `<base_topic>/<device_id>/device/get` To force device information publishing (value doesn't matter)
-* `<base_topic>/firmware/version` Deprecated see below
-* `<base_topic>/distant/ota/version` To alert board about a firmware update version
-* `<base_topic>/distant/watchdog` To alert board about distant server is alive
+* `<base_topic><device_id>/input/get = x` To update MQTT value for an input
+* `<base_topic><device_id>/input/reset = x` To reset partial counters for an input
+* `<base_topic><device_id>/output/get = x` To update MQTT value for an output
+* `<base_topic><device_id>/output/reset = x` To reset partial counters for an ouput
+* `<base_topic><device_id>/output/set/x` To set state of an output with value `0` = OFF, `1` = ON
+* `<base_topic><device_id>/device/get` To force device information publishing (value doesn't matter)
+* `<base_topic>distant/ota/version` To alert board about a firmware update version (for all devices using this base topic)
+* `<base_topic>distant/watchdog` To alert board about distant server is alive
+
+Base topic must end with `/` (default `opta/`).
 
 In notation, x mean Input or Output uniq ID, it is made of "Expansion number" and "Input Number" starting at 0 for main board. 
-For example to set the output O1.3 of the device 98 (device 98, expansion 1, Output 3, the ouput print as 4 on the device) to 1 : `opta/98/output/103/set = 1`.
+For example to set the output O1.3 of the device 98 (device 98, expansion 1, Output 3, the ouput print as 4 on the device) to 1 : `opta/98/output/set/103 = 1`.
+
+All messages are published as retained, with QoS 1 by default. 
+QoS 1 waits for broker acknowledgment on each message, with lots of expansions you can use `linker.mqtt->setPublishQos(0)` to publish faster.
 
 Input state can also be published on demand by sending an HTTP request to the `/publish` URL.
 
@@ -181,7 +193,7 @@ There is also some .ota files from example .ino sketch to test OTA update.
 __OTA workflow__
 
 On web server device configuration page, there is a field named "Firmware file URL", you must fill in with the URL of your firmware .ota file. 
-OptaLinker library listen on MQTT topic `<base topic>/firmware/version` for latest available version. 
+OptaLinker library listen on MQTT topic `<base topic>distant/ota/version` for latest available version. 
 It is also possible to announce new firmware through modbus Holding Registers. (see modbus documentation) 
 Every hour, device check if a newer firmware version are available and if so, launch OTA update process. 
 In background, the firmware is downloaded and uncompressed, the bootloader is edited and if all is OK, device reboot and install new Firmware. 
@@ -190,6 +202,9 @@ __Important note__
 
 The update is processed in background and may take up to 10 minutes, during process the board is still active and works normally except the Web server is offline. 
 (as both Web server and OTA process use same HTTP client.)
+
+If an OTA update fails, the device does not retry it until next reboot. 
+(Arduino_Portenta_OTA can not be started twice, see https://github.com/arduino-libraries/Arduino_Portenta_OTA/issues/55)
 
 
 ### Web server
@@ -314,6 +329,7 @@ Note: In your .ino loop() function, do not forget to add yield(); function to it
 
 * Alberto Perro (remoto author)
 * Jean-Christian Paul Denis (OptaLinker author)
+* Claude (Anthropic AI assistant)
 
 You are welcome to contribute to this code.
 

@@ -15,13 +15,13 @@ jobs:
       exists: ${{ steps.repository.outputs.release-exists }}
     steps:
       - name: Checkout repository master branch
-        uses: actions/checkout@master
+        uses: actions/checkout@v4
 
       - name: Check repository releases
         id: repository
         uses: insightsengineering/release-existence-action@v1.0.1
         with:
-          release-tag: 'v${{ needs.check_release.outputs.version }}'
+          release-tag: 'v${{ github.event.inputs.version }}'
 
   do_release:
     needs: check_release
@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository master branch
-        uses: actions/checkout@master
+        uses: actions/checkout@v4
 
       - name: Get repository name
         id: repository
