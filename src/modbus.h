@@ -132,17 +132,43 @@ private:
    *
    * On startup.
    */
+  /**
+   * Get registers start offset of an input.
+   *
+   * @param   e   The expansion number
+   * @param   i   The input number
+   *
+   * @return  The input registers start offset
+   */
+  uint16_t getInputOffset(uint8_t e, uint8_t i) {
+
+    return ModbusRegisterInput + ((e * ModbusRegisterInputsPerExpansion) + i) * ModbusRegisterIoLength;
+  }
+
+  /**
+   * Get registers start offset of an output.
+   *
+   * @param   e   The expansion number
+   * @param   o   The output number
+   *
+   * @return  The output registers start offset
+   */
+  uint16_t getOutputOffset(uint8_t e, uint8_t o) {
+
+    return ModbusRegisterOutput + ((e * ModbusRegisterOutputsPerExpansion) + o) * ModbusRegisterIoLength;
+  }
+
   void configureServerRegisters() {
     if (isRtuServer()) {
       _rtuServer.configureInputRegisters(RegisterOffsetAddress, ModbusRegisterTotalLength);
       _rtuServer.configureHoldingRegisters(RegisterOffsetAddress, ModbusRegisterTotalLength);
-      _rtuServer.configureDiscreteInputs(0, (io.getMaxExpansionsNum() * io.getMaxInputNum()));
-      _rtuServer.configureCoils(0, (io.getMaxExpansionsNum() * io.getMaxOutputNum()));
+      _rtuServer.configureDiscreteInputs(0, io.getMaxExpansionsNum() * ModbusBitsPerExpansion);
+      _rtuServer.configureCoils(0, io.getMaxExpansionsNum() * ModbusBitsPerExpansion);
     } else if (isTcpServer()) {
       _tcpServer.configureInputRegisters(RegisterOffsetAddress, ModbusRegisterTotalLength);
       _tcpServer.configureHoldingRegisters(RegisterOffsetAddress, ModbusRegisterTotalLength);
-      _tcpServer.configureDiscreteInputs(0, (io.getMaxExpansionsNum() * io.getMaxInputNum()));
-      _tcpServer.configureCoils(0, (io.getMaxExpansionsNum() * io.getMaxOutputNum()));
+      _tcpServer.configureDiscreteInputs(0, io.getMaxExpansionsNum() * ModbusBitsPerExpansion);
+      _tcpServer.configureCoils(0, io.getMaxExpansionsNum() * ModbusBitsPerExpansion);
     }
   }
 
@@ -220,7 +246,7 @@ private:
     // Inputs
     for (uint8_t e = 0; e < io.getExpansionsNum(); e++) {
       for(uint8_t i = 0; i < io.getMaxInputNum(); i++) {
-        setRegisterIo(ModbusRegisterInput + (e * ModbusRegisterIoLength) + (i * ModbusRegisterIoLength), expansion[e].input[i], 1);
+        setRegisterIo(getInputOffset(e, i), expansion[e].input[i], 1);
         //max 6*16*20
       }
     }
@@ -228,7 +254,7 @@ private:
     // Output
     for (uint8_t e = 0; e < io.getExpansionsNum(); e++) {
       for(uint8_t i = 0; i < io.getMaxOutputNum(); i++) {
-        setRegisterIo(ModbusRegisterOutput + (e * ModbusRegisterIoLength) + (i * ModbusRegisterIoLength), expansion[e].output[i], 0);
+        setRegisterIo(getOutputOffset(e, i), expansion[e].output[i], 0);
         //max 6*8*20
       }
     }
@@ -600,7 +626,7 @@ public:
           if (expansion[e].exists && expansion[e].input[i].exists) {
 
             // Check changes to inputs from local then update HoldingRegisters, InputRegisters, DiscreteInputs
-            offset = ModbusRegisterInput + (e * ModbusRegisterIoLength) + (i * ModbusRegisterIoLength);
+            offset = getInputOffset(e, i);
             if (expansion[e].input[i].update >= _updateLast) {
               //monitor.setMessagge("Modbus registers update input " + String(expansion[e].input[i].uid) + " starting at offset " + offset, MonitorInfo);
               setRegisterIo(offset, expansion[e].input[i], 1);
@@ -608,7 +634,7 @@ public:
             }
 
             // Check distant changes to intputs from HoldingRegisters then update local inputs. Manage only "input reset" from HoldingRegisters
-            offset = ModbusRegisterInput + (e * ModbusRegisterIoLength) + (i * ModbusRegisterIoLength) + ModbusRegisterIoPartialReset;
+            offset = getInputOffset(e, i) + ModbusRegisterIoPartialReset;
             rcv = getHoldingRegister(offset);
             if (rcv == 1) {
               io.resetIo(expansion[e].input[i]);
@@ -623,7 +649,7 @@ public:
           if (expansion[e].exists && expansion[e].output[i].exists) {
 
             // Check changes to outputs from local then update HoldingRegisters, InputRegisters, Coils
-            offset = ModbusRegisterOutput + (e * ModbusRegisterIoLength) +  (i * ModbusRegisterIoLength);
+            offset = getOutputOffset(e, i);
             if (expansion[e].output[i].update >= _updateLast) {
               //monitor.setMessage("Modbus registers update output " + String(expansion[e].output[i].uid) + " starting at offset " + offset, MonitorInfo);
               setRegisterIo(offset, expansion[e].output[i], 0);
@@ -631,14 +657,14 @@ public:
             }
 
             // Check command to outputs from Coils
-            offset = ModbusRegisterOutput + (e * ModbusRegisterIoLength) + (i * ModbusRegisterIoLength) + ModbusRegisterIoState;
+            offset = getOutputOffset(e, i) + ModbusRegisterIoState;
             rcv = getCoil(expansion[e].output[i].uid);
             if (rcv != -1 && rcv != getInputRegister(offset)) {
               io.setOutput(e, i, rcv);
             }
 
             // Check distant changes to intputs from HoldingRegisters then update local inputs. Manage only "input reset" from HoldingRegisters
-            offset = ModbusRegisterOutput + (e * ModbusRegisterIoLength) + (i * ModbusRegisterIoLength) + ModbusRegisterIoPartialReset;
+            offset = getOutputOffset(e, i) + ModbusRegisterIoPartialReset;
             rcv = getHoldingRegister(offset);
             if (rcv == 1) {
               io.resetIo(expansion[e].output[i]);

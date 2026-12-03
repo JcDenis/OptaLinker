@@ -197,11 +197,14 @@ constexpr uint16_t ModbusRegisterRs485           = 10310; // 10314 to 10319 empt
 constexpr uint16_t ModbusRegisterModbus          = 10320; // 10326 to 10329 empty
 constexpr uint16_t ModbusRegisterMqtt            = 10330; // 10487 to 10489 empty
 constexpr uint16_t ModbusRegisterExpansion       = 10490; // 10543, 10544, 10598, 10599, 10653, 10654, 10708, 10709, 10763, 10764, 10818, 10819 empty
-constexpr uint16_t ModbusRegisterInput           = 10820; // 10839, 10859, 10879, 10899, 10919, 10939, 10959, 10979, 10999, 11019, 11039, 11059, 11079, 11099, 11119, 11139 empty
-constexpr uint16_t ModbusRegisterOutput          = 11140; // 11159, 11179, 11199, 11219, 11239, 11259, 11279, 11299 empty. END 11300
+constexpr uint16_t ModbusRegisterInput           = 10820; // 6 expansions * 16 inputs * 20 = 1920 registers, last offset of each input is empty
+constexpr uint16_t ModbusRegisterOutput          = 12740; // 6 expansions * 8 outputs * 20 = 960 registers, last offset of each output is empty. END 13700
 constexpr uint16_t ModbusRegisterExpansionLength = 55;
 constexpr uint16_t ModbusRegisterIoLength        = 20;
-constexpr uint16_t ModbusRegisterTotalLength     = 1300;
+constexpr uint16_t ModbusRegisterTotalLength     = 3700;
+constexpr uint16_t ModbusRegisterInputsPerExpansion  = 16; // Inputs slots per expansion in registers (even if expansion has less inputs)
+constexpr uint16_t ModbusRegisterOutputsPerExpansion = 8;  // Outputs slots per expansion in registers (even if expansion has less outputs)
+constexpr uint16_t ModbusBitsPerExpansion            = 100; // Discrete inputs and coils are addressed by io uid (expansion * 100 + io number)
 
 // Offset starting at address ModbusRegisterAddress
 constexpr uint16_t ModbusRegisterAddressExpansionLength = 0;
@@ -272,8 +275,8 @@ constexpr uint16_t ModbusRegisterExpansionType   = 2; // T1, See ExpansionType
 constexpr uint16_t ModbusRegisterExpansionName   = 3; // T4
 // next 53
 
-// Offset starting at address ModbusRegisterInput + (expansion number * ModbusRegisterIoLength) + (input number * ModbusRegisterIoLength)
-// Offset starting at address ModbusRegisterOutput + (expansion number * ModbusRegisterIoLength) + (output number * ModbusRegisterIoLength)
+// Offset starting at address ModbusRegisterInput + ((expansion number * ModbusRegisterInputsPerExpansion) + input number) * ModbusRegisterIoLength
+// Offset starting at address ModbusRegisterOutput + ((expansion number * ModbusRegisterOutputsPerExpansion) + output number) * ModbusRegisterIoLength
 constexpr uint16_t ModbusRegisterIoExists       = 0;  // T1, value 0~1
 constexpr uint16_t ModbusRegisterIoUid          = 1;  // T1, value 0~516
 constexpr uint16_t ModbusRegisterIoId           = 2;  // T1, value 0~16

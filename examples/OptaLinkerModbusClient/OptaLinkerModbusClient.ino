@@ -69,7 +69,7 @@ void loop() {
 
       int response[100];
 
-      addr = ModbusRegisterInput + (0 * ModbusRegisterIoLength) + (0 * ModbusRegisterIoLength);
+      addr = ModbusRegisterInput + ((0 * ModbusRegisterInputsPerExpansion) + 0) * ModbusRegisterIoLength;
       linker.monitor->setMessage(">>> Reading Input Registers expansion 0 ouput 0 brut values : " + String(addr) + " = ", MonitorReceive);
       if (linker.modbus->getInputRegisters(response, addr, ModbusRegisterIoLength)) {
         for (uint8_t v = 0; v < ModbusRegisterIoLength; v++) {
@@ -77,11 +77,11 @@ void loop() {
         }
 
         // expansion 0 input 1 state
-        addr = ModbusRegisterInput + (0 * ModbusRegisterIoLength) + (1 * ModbusRegisterIoLength) + ModbusRegisterIoState;
+        addr = ModbusRegisterInput + ((0 * ModbusRegisterInputsPerExpansion) + 1) * ModbusRegisterIoLength + ModbusRegisterIoState;
         linker.monitor->setMessage(">>> Reading Input Register : E0 I1 V3 : I0.1 state : " + String(addr) + " = ", MonitorReceive);
         linker.monitor->setMessage(String(linker.modbus->getInputRegisterUint16(addr)), MonitorReceive);
         // expansion 0 output 2 state
-        addr = ModbusRegisterOutput + (0 * ModbusRegisterIoLength) + (2 * ModbusRegisterIoLength) + ModbusRegisterIoState;
+        addr = ModbusRegisterOutput + ((0 * ModbusRegisterOutputsPerExpansion) + 2) * ModbusRegisterIoLength + ModbusRegisterIoState;
         linker.monitor->setMessage(">>> Reading Output Register : E0 O2 V3 : O0.2 state : " + String(addr) + " = ", MonitorReceive);
         linker.monitor->setMessage(String(linker.modbus->getInputRegisterUint16(addr)), MonitorReceive);
 
