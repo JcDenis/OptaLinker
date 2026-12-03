@@ -129,6 +129,13 @@ public:
 
             r_message[r_index] = r_char;
             r_index++;
+
+            // Buffer full: truncate message
+            if (r_index >= (int)sizeof(r_message) - 1) {
+              r_message[r_index] = '\0';
+
+              break;
+            }
           } else {
             // force stop reading after 150 ms
             if (millis() - wait > 1000) {//watchdog.getTimeout()) {
