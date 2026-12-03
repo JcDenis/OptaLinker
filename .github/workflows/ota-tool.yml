@@ -1,0 +1,67 @@
+name: OTA tool (Windows)
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'extra/tools/**'
+      - '.github/workflows/ota-tool.yml'
+  workflow_call:
+    inputs:
+      release-tag:
+        description: 'Release tag to attach the executables to'
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install PyInstaller
+        run: python -m pip install --upgrade pip pyinstaller
+
+      - name: Check LZSS encoder
+        shell: bash
+        run: |
+          python - <<'EOF'
+          import os, sys
+          sys.path.insert(0, 'extra/tools')
+          import optalinker_ota as o
+          data = os.urandom(20000) + bytes(30000) + b'OptaLinker' * 3000
+          assert o.lzss_decode(o.lzss_encode(data))[:len(data)] == data
+          print('LZSS ok')
+          EOF
+
+      - name: Build executables
+        run: |
+          pyinstaller --onefile --console --name optalinker-ota extra/tools/optalinker_ota.py
+          pyinstaller --onefile --windowed --name optalinker-ota-gui extra/tools/optalinker_ota.py
+
+      - name: Check command line executable
+        run: dist/optalinker-ota.exe --version
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: optalinker-ota-windows
+          path: |
+            dist/optalinker-ota.exe
+            dist/optalinker-ota-gui.exe
+
+      - name: Attach to release
+        if: inputs.release-tag != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ inputs.release-tag }}" dist/optalinker-ota.exe dist/optalinker-ota-gui.exe --clobber --repo "${{ github.repository }}"
