@@ -16,6 +16,7 @@ OptaLinker 1.4.1 - dev
 * Fix MQTT commands reading outputs out of bounds
 * Fix OTA version announced through Modbus lost by the configuration reboot
 * Fix RS485 receive buffer overflow on messages longer than 39 chars
+* Fix nested freeze mode exiting too early
 * Fix outputs type (relay or solid state)
 * Fix Wifi STA reconnection when Wifi connection is lost
 * Fix Wifi password truncated to 31 chars

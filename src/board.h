@@ -434,12 +434,17 @@ public:
   void unsetFreeze() {
     // perform lower only if not already in short timeout
     if (_freezeLevel > 0) {
-      state.setType(StateRun);
-      setRed(0);
-      setGreen(0);
-
       _freezeLevel--;
-      monitor.setMessage(LabelBoardUnfreeze + String((millis() - _freezeStart[_freezeLevel])) + String(" (") + _freezeLevel + ")", MonitorMinus);
+
+      // Exit freeze mode only when last nested freeze ends
+      if (_freezeLevel == 0) {
+        state.setType(StateRun);
+        setRed(0);
+        setGreen(0);
+        monitor.setMessage(LabelBoardUnfreeze + String((millis() - _freezeStart[0])) + String(" (0)"), MonitorMinus);
+      } else {
+        monitor.setMessage(LabelBoardUnfreeze + String(" (") + _freezeLevel + ")", MonitorMinus);
+      }
     }
     pingTimeout();
   }
