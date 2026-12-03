@@ -14,7 +14,7 @@
 using namespace optalinker;
 
 // Get OptaLinker instance
-OptaLinker linker = OptaLinker::getInstance();
+OptaLinker &linker = OptaLinker::getInstance();
 
 // Last poll timestamp
 uint32_t _lastPoll = 0;

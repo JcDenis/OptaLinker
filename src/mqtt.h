@@ -106,7 +106,14 @@ private:
   /**
    * Generic client for MQTT.
    */
-  MQTTClient _genericClient = MQTTClient();
+  MQTTClient _genericClient = MQTTClient(512); // default 128 bytes buffer silently drops longer messages (topic + payload)
+
+  /**
+   * Publish QoS (0 or 1).
+   *
+   * QoS 1 waits for broker acknowledgment on each publish.
+   */
+  uint8_t _publishQos = 1;
 
   /**
    * Last LED change time.
@@ -139,6 +146,9 @@ private:
 
       return;
     }
+
+    // Connection lost: stop publishing until reconnection
+    _isConnected = 0;
 
     if (!network.isPoll(_lastRetry)) {  // retry every x seconds
 
@@ -295,7 +305,7 @@ private:
     if (ios.exists) {
       String idTopic = String(ios.uid);
 
-      if (force || ios.update > _lastPublish) {
+      if (force || ios.update >= _lastPublish) {
         // Always publish state
         publishMessage(topic + "state/" + idTopic, String(ios.state));
         publishMessage(topic + "voltage/" + idTopic, String(ios.voltage));
@@ -422,6 +432,18 @@ public:
   }
 
   /**
+   * Set publish QoS.
+   *
+   * Default is 1. QoS 0 does not wait for broker acknowledgment,
+   * it is faster with lots of io (publishInputs()) but messages can be lost.
+   *
+   * @param   qos   The QoS (0 or 1)
+   */
+  void setPublishQos(uint8_t qos) {
+    _publishQos = qos > 0 ? 1 : 0;
+  }
+
+  /**
    * Check if it is conected to MQTT server.
    */
   uint8_t isConnected() {
@@ -456,7 +478,7 @@ public:
    */
   uint8_t publishMessage(String topic, String message) {
     if(isConnected()) {
-      _genericClient.publish(topic.c_str(), message.c_str(), true, 1);
+      _genericClient.publish(topic.c_str(), message.c_str(), true, _publishQos);
 
       return 1;
     }

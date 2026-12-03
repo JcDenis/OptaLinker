@@ -12,6 +12,7 @@
 #define OPTALINKER_MODULE_H
 
 #include <Arduino.h>
+#include <mbed.h>
 
 #include "define.h"
 #include "common.h"
@@ -36,24 +37,24 @@ protected:
 
   /**
    * Internal lock feature.
+   *
+   * Library modules are used from several threads (library loop, OTA, sketch loop).
+   * rtos::Mutex is atomic and recursive (the same thread can lock several times).
    */
-  uint8_t _isLock = 0;
+  rtos::Mutex _mutex;
 
   /**
    * Active lock feature.
    */
   void lock() {
-    while(_isLock) {
-      delay(1);
-    }
-    _isLock = 1;
+    _mutex.lock();
   }
 
   /**
    * Deactive lock feature.
    */
   void unlock() {
-    _isLock = 0;
+    _mutex.unlock();
   }
 
 public:
@@ -103,4 +104,4 @@ public:
 
 } // namespace optalinker
 
-#endif // #ifndef OPTALINKER_BASE_H
+#endif // #ifndef OPTALINKER_MODULE_H

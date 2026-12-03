@@ -14,7 +14,7 @@
 using namespace optalinker;
 
 // Get OptaLinker instance
-OptaLinker linker = OptaLinker::getInstance();
+OptaLinker &linker = OptaLinker::getInstance();
 
 void setup() {
 

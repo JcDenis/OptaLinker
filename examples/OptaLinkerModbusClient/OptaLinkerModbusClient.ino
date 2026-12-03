@@ -11,7 +11,7 @@
 
 using namespace optalinker;
 
-OptaLinker linker = OptaLinker::getInstance();
+OptaLinker &linker = OptaLinker::getInstance();
 
 uint32_t _lastPoll = 0;
 uint8_t _lastState = 0;

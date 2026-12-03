@@ -148,10 +148,11 @@ struct IoStruct {
   uint32_t partialPulse;
   uint32_t high;
   uint32_t partialHigh;
-  uint8_t tickHigh;
+  uint32_t tickHigh; // high time not yet counted in high (ms)
   uint32_t low;
   uint32_t partialLow;
-  uint8_t tickLow;
+  uint32_t tickLow;  // low time not yet counted in low (ms)
+  uint32_t lastTick; // last timers update time (ms)
 };
 
 /**

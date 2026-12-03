@@ -71,29 +71,46 @@ private:
   ExpansionStruct _expansion[OPTA_CONTROLLER_MAX_EXPANSION_NUM + 1];
 
   /**
-   * Update an io timer in second.
+   * Update an io high and low timers in second.
    *
-   * @param   IoStruct  The expansion io
-   * @param   uint8_t   Work on low timer
+   * Elapsed real time since previous update is added to the timer of the current io state,
+   * so timers stay accurate even if loop is slowed down (network, web, modbus...).
+   * Must be called BEFORE changing io state.
+   *
+   * @param   ios   The expansion io
+   * @param   now   The current time (ms)
    */
-  void tick(IoStruct &ios, uint8_t low = 0) {
-    if (ios.exists) {
-      if (low > 0) {
-        ios.tickLow += 1;
-        // Convert poll delay in second
-        if (ios.tickLow > (1000 / _pollDelay)) {
-          ios.tickLow = 0;
-          ios.low += 1;
-          ios.partialLow += 1;
-        }
-      } else {
-        ios.tickHigh += 1;
-        // Convert poll delay in second
-        if (ios.tickHigh > (1000 / _pollDelay)) {
-          ios.tickHigh = 0;
-          ios.high += 1;
-          ios.partialHigh += 1;
-        }
+  void tick(IoStruct &ios, uint32_t now) {
+    if (!ios.exists) {
+
+      return;
+    }
+
+    // First update: only start counting
+    if (ios.lastTick == 0) {
+      ios.lastTick = now;
+
+      return;
+    }
+
+    uint32_t elapsed = now - ios.lastTick;
+    ios.lastTick = now;
+
+    if (ios.state) {
+      ios.tickHigh += elapsed;
+      uint32_t seconds = ios.tickHigh / 1000;
+      if (seconds > 0) {
+        ios.tickHigh -= seconds * 1000;
+        ios.high += seconds;
+        ios.partialHigh += seconds;
+      }
+    } else {
+      ios.tickLow += elapsed;
+      uint32_t seconds = ios.tickLow / 1000;
+      if (seconds > 0) {
+        ios.tickLow -= seconds * 1000;
+        ios.low += seconds;
+        ios.partialLow += seconds;
       }
     }
   }
@@ -135,6 +152,7 @@ public:
 
     // update inputs
     if (_isPoll) {
+      const uint32_t now = state.getTime();
 
       // read board inputs
       for (uint8_t i = 0; i < 8; i++) {
@@ -147,15 +165,8 @@ public:
           // state, take into account module voltage and previous state, main board is 0~10V
           uint8_t dr = (!_expansion[0].input[i].state && ar > 6500) || (_expansion[0].input[i].state && ar > 3500);
 
-          // high
-          if (dr && _expansion[0].input[i].state) {
-            tick(_expansion[0].input[i]);
-          }
-
-          // low
-          if (!dr && !_expansion[0].input[i].state) {
-            tick(_expansion[0].input[i], 1);
-          }
+          // high/low timers (before state change)
+          tick(_expansion[0].input[i], now);
 
           // pulse
           if (dr && !_expansion[0].input[i].state) {
@@ -177,7 +188,7 @@ public:
       for (uint8_t i = 0; i < 4; i++) {
         // allways increment "high" on output
         if (_expansion[0].output[i].exists) {
-            tick(_expansion[0].output[i], _expansion[0].output[i].state ? 0 : 1);
+            tick(_expansion[0].output[i], now);
         }
       }
 
@@ -212,15 +223,8 @@ public:
               // state, take into account module voltage and previous state, expansions are 0~24V
               uint8_t dr = (!_expansion[e].input[i].state && ar > 16000) || (_expansion[e].input[i].state && ar > 8000);
 
-              // high
-              if (dr && _expansion[e].input[i].state) {
-                tick(_expansion[e].input[i]);
-              }
-
-              // low
-              if (!dr && !_expansion[e].input[i].state) {
-                tick(_expansion[e].input[i], 1);
-              }
+              // high/low timers (before state change)
+              tick(_expansion[e].input[i], now);
 
               // pulse
               if (dr && !_expansion[e].input[i].state) {
@@ -230,7 +234,7 @@ public:
 
               // state
               if (dr != _expansion[e].input[i].state) {
-                monitor.setMessage(String("[I") + e + "." + i + "] => " + dr + ", " + _expansion[e].input[i].voltage + "mV, " + _expansion[e].input[i].pulse + " pulses, " + _expansion[e].input[i].high + "ms High", MonitorInfo);
+                monitor.setMessage(String("[I") + e + "." + i + "] => " + dr + ", " + _expansion[e].input[i].voltage + "mV, " + _expansion[e].input[i].pulse + " pulses, " + _expansion[e].input[i].high + "s high", MonitorInfo);
 
                 _expansion[e].input[i].state = dr;
                 _expansion[e].input[i].update = state.getTime();
@@ -242,7 +246,7 @@ public:
           for (uint8_t i = 0; i < OPTA_DIGITAL_OUT_NUM; i++) {
             // allways increment "high" on output
             if (_expansion[e].output[i].exists) {
-              tick(_expansion[e].output[i], _expansion[e].output[i].state ? 0 : 1);
+              tick(_expansion[e].output[i], now);
             }
           }
         }
@@ -436,14 +440,14 @@ public:
    */
   void readFromJsonIo(IoStruct &ios, JsonDocument doc) {
     if (ios.exists && !doc.isNull()) {
-      //ios.update       = doc["update"].isNull() ? state.getTime() : doc["update"].as<int>();
-      ios.reset        = doc["reset"].isNull() ? 0 : doc["reset"].as<int>();
-      ios.pulse        = doc["pulse"].isNull() ? 0 : doc["pulse"].as<int>();
-      ios.partialPulse = doc["partialPulse"].isNull() ? 0 : doc["partialPulse"].as<int>();
-      ios.high         = doc["high"].isNull() ? 0 : doc["high"].as<int>();
-      ios.partialHigh  = doc["partialHigh"].isNull() ? 0 : doc["partialHigh"].as<int>();
-      ios.low          = doc["low"].isNull() ? 0 : doc["low"].as<int>();
-      ios.partialLow   = doc["partialLow"].isNull() ? 0 : doc["partialLow"].as<int>();
+      //ios.update       = doc["update"].isNull() ? state.getTime() : doc["update"].as<uint32_t>();
+      ios.reset        = doc["reset"].isNull() ? 0 : doc["reset"].as<uint32_t>();
+      ios.pulse        = doc["pulse"].isNull() ? 0 : doc["pulse"].as<uint32_t>();
+      ios.partialPulse = doc["partialPulse"].isNull() ? 0 : doc["partialPulse"].as<uint32_t>();
+      ios.high         = doc["high"].isNull() ? 0 : doc["high"].as<uint32_t>();
+      ios.partialHigh  = doc["partialHigh"].isNull() ? 0 : doc["partialHigh"].as<uint32_t>();
+      ios.low          = doc["low"].isNull() ? 0 : doc["low"].as<uint32_t>();
+      ios.partialLow   = doc["partialLow"].isNull() ? 0 : doc["partialLow"].as<uint32_t>();
     }
   }
 
@@ -769,6 +773,9 @@ public:
           expDsts.updateDigitalOutputs();
         }
 
+        // high/low timers (before state change)
+        tick(_expansion[expansion].output[output], state.getTime());
+
         // pulse
         if (value && !_expansion[expansion].output[output].state) {
           _expansion[expansion].output[output].pulse++;
@@ -778,7 +785,7 @@ public:
         _expansion[expansion].output[output].state = value;
         _expansion[expansion].output[output].update = state.getTime();
 
-        monitor.setMessage(String("[O") + expansion + "." + output+ "] => " + value + ", " + _expansion[expansion].output[output].pulse + " pulses, " + _expansion[expansion].output[output].high + "ms high", MonitorInfo);
+        monitor.setMessage(String("[O") + expansion + "." + output+ "] => " + value + ", " + _expansion[expansion].output[output].pulse + " pulses, " + _expansion[expansion].output[output].high + "s high", MonitorInfo);
       }
     }
   }

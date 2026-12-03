@@ -11,7 +11,7 @@
 
 using namespace optalinker;
 
-OptaLinker linker = OptaLinker::getInstance();
+OptaLinker &linker = OptaLinker::getInstance();
 
 unsigned long lastSend = 0;
 unsigned long countSend = 0;

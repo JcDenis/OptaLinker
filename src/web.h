@@ -464,6 +464,8 @@ public:
   }
 
   uint8_t loop() {
+    // Lock: OTA thread can stop/start server while a client is handled
+    lock();
     if (isStarted() && network.isConnected() && state.isOdd()) {  // state.isOdd() leave place for other things
       // generic client
       Client *webClient = nullptr;
@@ -481,11 +483,13 @@ public:
         }
       }
     }
+    unlock();
 
     return 1;
   }
 
   uint8_t startServer() {
+    lock();
     if (!_isStarted) {
       monitor.setMessage(LabelWebStart, MonitorInfo);
       if (network.isEthernet()) {
@@ -497,10 +501,13 @@ public:
       }
     }
 
+    unlock();
+
     return _isStarted;
   }
 
   uint8_t stopServer() {
+    lock();
     if (_isStarted) {
       monitor.setMessage(LabelWebStop, MonitorWarning);
       if (network.isEthernet()) {
@@ -511,6 +518,8 @@ public:
         _isStarted = 0;
       }
     }
+
+    unlock();
 
     return _isStarted;
   }

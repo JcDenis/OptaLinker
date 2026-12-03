@@ -308,14 +308,14 @@ private:
     mqtt     = new OptaLinkerMqtt(*version, *state, *monitor, *board, *config, *io, *network, *rs485);
     web      = new OptaLinkerWeb(*version, *state, *monitor, *board, *config, *io, *network, *clock, *mqtt);
   }
-  //~OptaLinker();
 
   /**
-   * Static instance of OptaLinker.
+   * OptaLinker is a singleton: no copy.
    *
-   * Required by mbed::Thread::start()
+   * Use a reference: OptaLinker &linker = OptaLinker::getInstance();
    */
-  static OptaLinker *instance;
+  OptaLinker(const OptaLinker&) = delete;
+  OptaLinker& operator=(const OptaLinker&) = delete;
 
   uint32_t _benchmarkTime  = 0;
   uint32_t _benchmarkCount = 0;
