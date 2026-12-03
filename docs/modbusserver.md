@@ -1,16 +1,19 @@
-# Opta Linker
+# Modbus server
 
-Arduino Findernet Opta All In One Industrial IoT gateway
-
-[![Release](https://img.shields.io/github/v/release/JcDenis/OptaLinker?color=lightblue)](https://github.com/JcDenis/OptaLinker/releases)
-[![Issues](https://img.shields.io/github/issues/JcDenis/OptaLinker)](https://github.com/JcDenis/OptaLinker/issues)
-[![Requests](https://img.shields.io/github/issues-pr/JcDenis/OptaLinker)](https://github.com/JcDenis/OptaLinker/pulls)
-[![License](https://img.shields.io/github/license/JcDenis/OptaLinker?color=white)](https://github.com/JcDenis/OptaLinker/blob/master/LICENSE)
-
+[Back to documentation](README.md)
 
 ## About
 
 This document describe addresses of Modbus Server and how it works.
+
+## Settings
+
+* `modbusType` = 1: Modbus RTU server on RS485 (frame format 8E1, speed `rs485Baudrate`), server ID is the device ID.
+  RS485 must be disabled (`rs485Type` = 0). Not available on Opta Lite.
+* `modbusType` = 2: Modbus TCP server on Ethernet or WiFi, port `modbusPort` (default 502).
+
+See [Configuration](configuration.md#modbus). Modbus has no authentication (except the password required to validate a configuration):
+anyone on the network or the RS485 bus can read registers and command outputs.
 
 
 ## Rules
@@ -102,6 +105,9 @@ In order to save new configuration after updating Modbus Holding Registers,
 set Device Password in 10024 then set 10023 to 1. 
 Modbus server update its configuration and reboot.
 
+If 10074 contains a version higher than the device version, an OTA update is requested: 
+the device stores the new configuration but does not reboot, the OTA update reboots it (see [OTA](ota.md)).
+
 
 ### Device
 
@@ -124,7 +130,7 @@ Length: 118
 * 10198 ~ 10201 : T5 : CH : Network subnet IPv4 if DHCP is off.
 * 10202 ~ 10205 : T5 : CH : Network DNS IPv4 if DHCP is off.
 * 10206 ~ 10206 : T1 : CH : Network DHCP. 1 to use DHCP, 0 to use static IP.
-* 10207 ~ 10208 : T1 : CH : Network WiFi. 1 to use Wifi, 0 to use Ethernet.
+* 10207 ~ 10207 : T1 : CH : Network WiFi. 1 to use Wifi, 0 to use Ethernet.
 * 10208 ~ 10257 : T4 : CH : Network WiFi Standard mode SSID.
 * 10258 ~ 10307 : T4 : CH : Network WiFi Standard mode Password.
 
@@ -169,7 +175,7 @@ Length: 157
 
 * 10330 ~ 10333 : T5 : CH : MQTT Server Ipv4.
 * 10334 ~ 10334 : T1 : CH : MQTT Server port.
-* 10335 ~ 10336 : T2 : CH : Update interval in ms.
+* 10335 ~ 10336 : T2 : CH : Update interval in seconds.
 * 10337 ~ 10386 : T4 : CH : MQTT Server user.
 * 10387 ~ 10436 : T4 : CH : MQTT Server password.
 * 10437 ~ 10486 : T4 : CH : MQTT base topic.

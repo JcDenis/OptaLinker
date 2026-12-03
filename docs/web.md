@@ -1,0 +1,96 @@
+# Web interface
+
+[Back to documentation](README.md)
+
+The device runs a web server on port 80, in Ethernet and WiFi modes (including WiFi access point mode).
+All pages require HTTP basic authentication with the device user and password (default `admin` / `admin`).
+
+Only one client is served at a time, and the web server is stopped during an OTA update download.
+
+## Pages
+
+| Entry point | Description |
+| --- | --- |
+| `GET /` | Inputs and outputs page: states, pulses and high time of each input and output, refreshed automatically |
+| `GET /device` | Configuration page |
+| `GET /favicon.ico` | Icon |
+
+The configuration page shows the current configuration (without passwords). Leave a password field empty to keep the current password.
+Saving the form stores the configuration and reboots the device.
+The "reset ALL" checkbox also resets all inputs and outputs counters (see [Inputs and outputs](io.md#reset)).
+
+## JSON entry points
+
+| Entry point | Description |
+| --- | --- |
+| `GET /config` | Configuration, passwords are empty |
+| `GET /data` | Device information and all inputs and outputs |
+| `GET /io` | All inputs and outputs |
+| `POST /form` | Update configuration (JSON body), then reboot |
+| `GET /publish` | Publish device information and all inputs and outputs to MQTT |
+
+### GET /data
+
+```json
+{
+  "deviceId": 0,
+  "version": "1.4.1",
+  "name": "Arduino OPTA Wifi -- AFX00002",
+  "mqttConnected": 1,
+  "time": "10:12:00",
+  "gmt": 1,
+  "otaState": "2",
+  "otaVersion": "10401",
+  "expansion": { ... }
+}
+```
+
+`expansion` is the same content as `GET /io`.
+
+### GET /io
+
+```json
+{
+  "e0": {
+    "type": 0,
+    "id": 0,
+    "name": "Arduino OPTA Wifi -- AFX00002",
+    "input": {
+      "i0": { "exists": 1, "uid": 0, "id": 0, "type": 2, "state": 0, "voltage": 120, "update": 5025, "reset": 0,
+              "pulse": 12, "partialPulse": 3, "high": 360, "partialHigh": 60, "low": 7200, "partialLow": 600 },
+      "i1": { ... },
+      "i15": { "exists": 0 }
+    },
+    "output": {
+      "o0": { ... }
+    }
+  },
+  "e1": { ... }
+}
+```
+
+One `e<expansion>` entry per detected expansion, with 16 inputs `i0`~`i15` and 8 outputs `o0`~`o7`
+(`"exists": 0` for those the expansion does not have). Fields are described in [Inputs and outputs](io.md#values).
+
+### POST /form
+
+* Body: the configuration JSON, with **all** the keys returned by `GET /config` (see [Configuration](configuration.md#settings)).
+  The request is refused if a key is missing.
+* Empty `devicePassword`, `networkPassword` (with a SSID) or `mqttPassword` (with a user) keep the current password.
+* `deviceUser` can not be empty.
+* `Content-Length` header is required, body is limited to 4096 bytes.
+* Answer `200` `{"status":"success",...}` then the device reboots,
+  or `403` `{"status":"error",...}` and the stored configuration is kept.
+
+Example with curl:
+
+```
+curl -u admin:admin http://192.168.1.231/config > config.json
+# edit config.json
+curl -u admin:admin -H "Content-Type: application/json" --data @config.json http://192.168.1.231/form
+```
+
+## Security
+
+Basic authentication over plain HTTP: the password is readable by anyone on the network.
+Change the default password and keep the device on a trusted network.

@@ -48,6 +48,11 @@ The goal of this library is to implement an easy to use MQTT/Modbus gateway and 
 * Bootloader check
 
 
+## DOCUMENTATION
+
+Full documentation is in [docs](docs/README.md): getting started, configuration, inputs and outputs, web interface, serial commands, MQTT, Modbus, RS485, OTA, board and programming.
+
+
 ## USAGE
 
 ### Notes
@@ -101,7 +106,7 @@ These commands are not case sensitive.
 * `check ota`		: Send to serial monitor OTA state and version, and request an OTA update check
 * `flash memory`  	: Create/format partitions and reboot
 * `reset config` 	: Reset to default device configuration and reboot
-* `reset io`	 	: Rest IO values to default and reboot
+* `reset io`	 	: Reset all IO counters (no reboot)
 * `publish mqtt` 	: Publish to MQTT device informations and IO states
 * `reboot`  		: Reboot device
 
@@ -260,6 +265,7 @@ After boot:
 * +5s : User can reset device to default by pressing button more than 5 seconds
 * +1s : Without network, user can switch WIFI mode by pressing button more then 1 second
 * -1s : Without network, user can change DHCP mode by pressing button less than 1 second
+* -1s : With MQTT connected, user can publish device information and IO states by pressing button less than 1 second
 * -1s : With network and MQTT connection, user can force publishing input state to MQTT by pressing button less than 1 second
 
 Note that actions take effect on button release. WIFI and DHCP actions reboot device.
