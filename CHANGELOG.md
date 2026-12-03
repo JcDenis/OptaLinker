@@ -13,6 +13,8 @@ OptaLinker 1.4.1 - dev
 * Change Modbus outputs registers start address to 12740 to fix inputs/outputs registers overlap with expansions (BC)
 * Fix Modbus discrete inputs and coils range for expansions (addressed by IO UID)
 * Fix MQTT "output/get" publishing input values
+* Fix MQTT commands reading outputs out of bounds
+* Fix OTA version announced through Modbus lost by the configuration reboot
 * Fix outputs type (relay or solid state)
 * Fix Wifi STA reconnection when Wifi connection is lost
 * Fix Wifi password truncated to 31 chars

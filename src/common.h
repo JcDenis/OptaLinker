@@ -437,6 +437,7 @@ constexpr char LabelModbusWifiServer[]        = "Creating Modbus Wifi server";
 constexpr char LabelModbusBeginFail[]         = "Failed to start Modbus";
 constexpr char LabelModbusRegisterParse[]     = "Parsing Modbus HoldingRegisters";
 constexpr char LabelModbusRegisterMissmatch[] = "Modbus HoldingRegisters password missmatch";
+constexpr char LabelModbusOtaRequest[]     = "OTA update requested, new configuration will be applied on next boot";
 constexpr char LabelModbusClientConnect[]     = "Modbus client connected for request";
 constexpr char LabelModbusClientKick[]        = "Modbus server kicks client";
 

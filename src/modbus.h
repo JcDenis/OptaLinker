@@ -301,10 +301,15 @@ private:
     if (!getHoldingRegisterString(ModbusRegisterFirmware + ModbusRegisterConfigPassword).equals(config.getDevicePassword())) {
       monitor.setMessage(LabelModbusRegisterMissmatch, MonitorWarning);
     } else {
-      // OTA
+      // OTA: a newer announced version requests an update
+      uint8_t otaRequested = 0;
       uint32_t otaVersion = getHoldingRegisterUint32(ModbusRegisterFirmware + ModbusRegisterOtaVersion);
       if (otaVersion > 0) {
         version.setOtaVersion(otaVersion);
+        if (otaVersion > version.toInt() && version.getOtaState() != OtaOngoing && version.getOtaState() != OtaFail) {
+          version.setOtaState(OtaRequest);
+          otaRequested = 1;
+        }
       }
 
       // Device
@@ -360,7 +365,12 @@ private:
       delay(10);
       config.writeToFile();
       io.writeToFile();
-      board.reboot();
+      if (otaRequested) {
+        // Do not reboot now or announced OTA version is lost, OTA update reboots device, new configuration is applied on next boot
+        monitor.setMessage(LabelModbusOtaRequest, MonitorWarning);
+      } else {
+        board.reboot();
+      }
 
     }
   }
