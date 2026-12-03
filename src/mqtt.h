@@ -252,8 +252,7 @@ private:
     ExpansionStruct *expansion = io.getExpansions();
     for (uint8_t e = 0; e < io.getExpansionsNum(); e++) {
       if (expansion[e].exists) {
-        for (uint8_t i = 0; i < 16; i++) {
-
+        for (uint8_t i = 0; i < io.getMaxInputNum(); i++) {
           if (expansion[e].input[i].exists) {
             // reset input state
             if (topic.equals(_baseTopic + "input/reset") && payload.equals(String(expansion[e].input[i].uid))) {
@@ -268,7 +267,8 @@ private:
               publishInput(e, i);
             }
           }
-
+        }
+        for (uint8_t i = 0; i < io.getMaxOutputNum(); i++) {
           if (expansion[e].output[i].exists) {
             // reset output state
             if (topic.equals(_baseTopic + "output/reset") && payload.equals(String(expansion[e].output[i].uid))) {
