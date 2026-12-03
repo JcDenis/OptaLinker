@@ -72,10 +72,15 @@ private:
     client->setTimeout(5000);
     String webConnectRequest = "";
     uint32_t webConnectLength = 0;
+    uint32_t webConnectContentLength = 0;
     uint8_t webConnectAuth = 0;
     uint8_t webConnectBlank = 1;
-    char webConnectBuffer[100];
-    //memset(webConnectBuffer, 0, sizeof(webConnectBuffer));
+    // Large enough for "Authorization: Basic " + base64 of user (48 chars max) + ":" + password (48 chars max)
+    char webConnectBuffer[256];
+    webConnectBuffer[0] = '\0';
+
+    // Expected basic auth header value, computed once per request
+    String webConnectAuthExpected = String("Authorization: Basic ") + base64EncodeString(config.getDeviceUser() + ":" + config.getDevicePassword());
 
     while (client->connected()) {
       if (!client->available()) { // Try to kill Wifi waiting client
@@ -93,21 +98,12 @@ private:
 
       if (client->available()) {  // Wifi server client "available" sometimes freeze too long for the loop.
         char webChar = client->read(); // Read client request
-        webConnectBuffer[webConnectLength] = webChar;
-        if (webConnectLength < (int)sizeof(webConnectBuffer) - 1) {
-          webConnectLength++;
-        }
 
+        // End of headers (blank line)
         if (webChar == '\n' && webConnectBlank) {
           if (webConnectAuth) {
-            if (!webConnectRequest) {
-              webConnectRequest = client->readStringUntil('\r'); // Grab end of request
-            }
-
-            client->flush();  // Nothing more to read
-
             if (webConnectRequest.startsWith("POST /form")) {
-              receiveConfig(client);
+              receiveConfig(client, webConnectContentLength);
             } else if (webConnectRequest.startsWith("GET /publish ")) {
               receivePublish(client);
             } else if (webConnectRequest.startsWith("GET /config ")) {
@@ -132,30 +128,43 @@ private:
           break;
         }
 
+        // End of a header line: parse it
         if (webChar == '\n') {
           webConnectBlank = 1;
+          webConnectBuffer[webConnectLength] = '\0';
+          String line = String(webConnectBuffer);
+          line.trim(); // remove trailing \r
 
-          // Check if basic auth is present and ok
-          String inputString = config.getDeviceUser() + ":" + config.getDevicePassword();
-          if (strstr(webConnectBuffer, "Authorization: Basic ") && strstr(webConnectBuffer, base64EncodeString(inputString).c_str())) {
+          // Check if basic auth is present and ok (exact match)
+          if (line.equals(webConnectAuthExpected)) {
             webConnectAuth = 1;
           }
 
-          // if web line buffer is the request
-          if (strstr(webConnectBuffer, "GET /") || strstr(webConnectBuffer, "POST /")) {
-            webConnectRequest = webConnectBuffer;
+          // Body length (for POST)
+          String lower = line;
+          lower.toLowerCase();
+          if (lower.startsWith("content-length:")) {
+            webConnectContentLength = (uint32_t)lower.substring(15).toInt();
           }
 
-          //memset(webConnectBuffer, 0, sizeof(webConnectBuffer));
+          // First line is the request
+          if (webConnectRequest.length() == 0 && (line.startsWith("GET /") || line.startsWith("POST /"))) {
+            webConnectRequest = line;
+          }
+
           webConnectLength = 0;
+          webConnectBuffer[0] = '\0';
+
+        // Store header char (truncate too long lines)
         } else if (webChar != '\r') {
           webConnectBlank = 0;
+          if (webConnectLength < sizeof(webConnectBuffer) - 1) {
+            webConnectBuffer[webConnectLength++] = webChar;
+          }
         }
       }
     }
     client->stop();
-
-    //yield();
   }
 
   /**
@@ -192,20 +201,16 @@ private:
   void sendFavicon(Client *&client) {
     client->println("HTTP/1.1 200 OK");
     client->println("Content-Type: image/x-icon");
-    client->println("Connnection: close");
+    client->println("Connection: close");
     client->println();
 
-    const byte bufferSize = 48;
+    const size_t bufferSize = 48;
     uint8_t buffer[bufferSize];
-    const size_t n = sizeof web_favicon_hex / bufferSize;
-    const size_t r = sizeof web_favicon_hex % bufferSize;
-    for (size_t i = 0; i < sizeof web_favicon_hex; i += bufferSize) {
-      memcpy_P(buffer, web_favicon_hex + i, bufferSize);
-      client->write(buffer, bufferSize);
-    }
-    if (r != 0) {
-      memcpy_P(buffer, web_favicon_hex + n * bufferSize, r);
-      client->write(buffer, r);
+    const size_t total = sizeof web_favicon_hex;
+    for (size_t i = 0; i < total; i += bufferSize) {
+      const size_t len = (total - i) < bufferSize ? (total - i) : bufferSize;
+      memcpy_P(buffer, web_favicon_hex + i, len);
+      client->write(buffer, len);
     }
   }
 
@@ -219,7 +224,7 @@ private:
     client->println("HTTP/1.1 401 Authorization Required");
     client->println("WWW-Authenticate: Basic realm=\"Secure Area\"");
     client->println("Content-Type: text/html");
-    client->println("Connnection: close");
+    client->println("Connection: close");
     client->println();
     client->println(web_begin_html);
     client->println(web_auth_html);
@@ -235,7 +240,7 @@ private:
   void sendError(Client *&client) {
     client->println("HTTP/1.1 404 Not Found");
     client->println("Content-Type: text/html");
-    client->println("Connnection: close");
+    client->println("Connection: close");
     client->println();
     client->println(web_begin_html);
     client->println(web_error_html);
@@ -343,7 +348,7 @@ private:
    *
    * @param   client  The client
    */
-  void receiveConfig(Client *&client) {
+  void receiveConfig(Client *&client, uint32_t contentLength) {
     monitor.setMessage(LabelWebConfig, MonitorAction);
 
     bool isValid = true;
@@ -354,15 +359,23 @@ private:
     String oldMqttPassword = config.getMqttPassword();
 
     board.setFreeze();
-    while (client->available()) {
-      String line = client->readStringUntil('\n');  // Read line-by-line
-
-      if (line == "\r") {  // Detect the end of headers (an empty line)
-        isValid = false;
-        break;
+    if (contentLength == 0 || contentLength > 4096) {
+      // Missing or unexpected body length
+      isValid = false;
+    } else {
+      // Read exactly Content-Length bytes, body can arrive in several network packets
+      jsonString.reserve(contentLength);
+      uint32_t start = millis();
+      while (jsonString.length() < contentLength && client->connected() && (millis() - start) < 5000) {
+        if (client->available()) {
+          jsonString += (char)client->read();
+        } else {
+          delay(1);
+        }
       }
-
-      jsonString += line;
+      if (jsonString.length() < contentLength) {
+        isValid = false;
+      }
     }
     board.pingTimeout();
 
@@ -387,14 +400,14 @@ private:
         monitor.setMessage(LabelWebConfigKeepMqtt, MonitorInfo);
         config.setMqttPassword(oldMqttPassword);
       }
-      if (config.getClearIo() > 0) {
-        io.clearIo();
-        config.setClearIo(0);
-      }
     }
     board.pingTimeout();
 
     if (isValid) {
+      if (config.getClearIo() > 0) {
+        io.clearIo();
+        config.setClearIo(0);
+      }
       config.writeToFile();
 
       client->println("HTTP/1.1 200 OK");
@@ -406,6 +419,10 @@ private:
 
       board.reboot();
     } else {
+      // Received values may have been partially applied, restore stored configuration
+      config.readFromFile();
+      config.setClearIo(0);
+
       client->println("HTTP/1.1 403 FORBIDDEN");
       client->println("Content-Type: application/json");
       client->println("Connection: close");
@@ -452,14 +469,14 @@ public:
       Client *webClient = nullptr;
       if (network.isEthernet()) {
         EthernetClient webEthernetClient = _ethernetServer.accept();
-        webClient = &webEthernetClient;
-        if (webClient) {
+        if (webEthernetClient) {
+          webClient = &webEthernetClient;
           handleClient(webClient);
         }
       } else {
         WiFiClient webWifiClient = _wifiServer.accept();
-        webClient = &webWifiClient;
-        if (webClient) {
+        if (webWifiClient) {
+          webClient = &webWifiClient;
           handleClient(webClient);
         }
       }
