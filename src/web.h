@@ -75,8 +75,9 @@ private:
     uint32_t webConnectContentLength = 0;
     uint8_t webConnectAuth = 0;
     uint8_t webConnectBlank = 1;
-    // Large enough for "Authorization: Basic " + base64 of user (48 chars max) + ":" + password (48 chars max)
-    char webConnectBuffer[256];
+    // Large enough for "Authorization: Basic " (21) + base64 of user (48 chars max) + ":" + password (48 chars max) (132)
+    // Kept small: library loop thread has a small stack
+    char webConnectBuffer[160];
     webConnectBuffer[0] = '\0';
 
     // Expected basic auth header value, computed once per request
