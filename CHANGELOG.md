@@ -31,6 +31,7 @@ OptaLinker 1.4.1 - dev
 * Maintain Ethernet DHCP lease
 * Fix library.properties version, fix release workflow, update README and Modbus documentation
 * Update OTA examples to 1.4.1
+* Add OptaLinker OTA tool to compile a sketch and create its OTA file in one step (Windows executables attached to releases)
 
 OptaLinker 1.4.0 - 2026.11.04
 =============================
