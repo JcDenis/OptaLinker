@@ -150,7 +150,7 @@ private:
     monitor.setMessage(LabelMqttBroker, MonitorAction);
 
     board.setFreeze();
-    if (!_genericClient.connect(String("opta" + config.getDeviceId()).c_str(), config.getMqttUser().c_str(), config.getMqttPassword().c_str())) {
+    if (!_genericClient.connect((String("opta") + config.getDeviceId()).c_str(), config.getMqttUser().c_str(), config.getMqttPassword().c_str())) {
       monitor.setMessage(LabelMqttBrokerFail, MonitorFail);
       board.unsetFreeze();
 

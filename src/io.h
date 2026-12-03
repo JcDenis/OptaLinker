@@ -680,11 +680,11 @@ public:
       if (_expansion[e].exists && _expansion[e].type != ExpansionAnalog) { // Analog expansion not yet implemented
         // expansion inputs
         for (uint8_t i = 0; i < OPTA_DIGITAL_IN_NUM; i++) {
-          resetIo(_expansion[i].input[i], 1);
+          resetIo(_expansion[e].input[i], 1);
         }
         // expansion ouputs
         for (uint8_t i = 0; i < OPTA_DIGITAL_OUT_NUM; i++) {
-          resetIo(_expansion[i].output[i], 1);
+          resetIo(_expansion[e].output[i], 1);
         }
       }
     }
@@ -756,19 +756,17 @@ public:
           digitalWrite(BoardOutputs[output], value);
           digitalWrite(BoardOutputsLeds[output], value);
         // Digital mech expansion
+        // Note: OptaController numbers expansions from 0 (without main board), so OptaLinker expansion 1 is OptaController expansion 0.
+        // Expansion output pin is the OptaLinker output number as is (both start at 0).
         } else if (_expansion[expansion].type == ExpansionDmec) {
           DigitalMechExpansion expDmec = OptaController.getExpansion(expansion - 1);
-          expDmec.digitalWrite(expansion - 1, value ? HIGH : LOW, true);
+          expDmec.digitalWrite(output, value ? HIGH : LOW, true);
           expDmec.updateDigitalOutputs();
-          //expDmec.switchLedOn(expansion - 1, value ? HIGH : LOW, true);
-          //expDmec.updateLeds();
         // Digital sts expansion
-        } else if (_expansion[expansion].type == ExpansionDmec) {
+        } else if (_expansion[expansion].type == ExpansionDsts) {
           DigitalStSolidExpansion expDsts = OptaController.getExpansion(expansion - 1);
-          expDsts.digitalWrite(expansion - 1, value ? HIGH : LOW, true);
+          expDsts.digitalWrite(output, value ? HIGH : LOW, true);
           expDsts.updateDigitalOutputs();
-          //expDsts.switchLedOn(expansion - 1, value ? HIGH : LOW, true);
-          //expDsts.updateLeds();
         }
 
         // pulse
