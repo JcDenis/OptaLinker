@@ -1,0 +1,68 @@
+# OptaLinker OTA tool
+
+Build an Arduino Opta sketch and create its OTA file (`.ota`) in one step.
+
+It replaces the manual steps "Export compiled binary" in Arduino IDE + `lzss.py` + `bin2ota.py`
+(no more `lzss.dll` nor `crccheck` needed).
+
+## Download
+
+Windows executables are built by GitHub Actions and attached to each OptaLinker release:
+
+* `optalinker-ota-gui.exe` : window version (double click)
+* `optalinker-ota.exe` : command line version
+
+You can also run the Python script `optalinker_ota.py` directly (Python 3.8+, no other dependency) on Windows, Linux or macOS.
+
+## What it does
+
+1. On first run, it downloads into its own folder (it does not touch your Arduino IDE installation):
+   * arduino-cli 1.6.0
+   * board core `Arduino Mbed OS Opta Boards` 4.6.0
+   * libraries listed in OptaLinker `library.properties` (`depends`), with their exact versions
+
+   This takes a few minutes and a few hundred MB.
+   Folder is `%LOCALAPPDATA%\OptaLinkerOta` on Windows, `~/.local/share/optalinker-ota` on Linux and macOS.
+2. It compiles the sketch with OptaLinker settings: Opta, Flash split 2MB M7, Main core, Security none.
+   The OptaLinker library used is the one you choose (your clone), not an installed copy.
+3. It compresses the binary (LZSS) and adds the OTA header (Opta magic number, length, CRC32).
+   Output is byte identical to `lzss.py` + `bin2ota.py OPTA`.
+   The compressed data is decompressed and compared to the binary before writing the `.ota` file.
+
+## Window
+
+Run `optalinker-ota-gui.exe` (or `optalinker_ota.py` without argument):
+
+* Sketch: choose the `.ino` file of your sketch
+* OptaLinker library: your OptaLinker folder (found automatically from the sketch path or the tool path when possible)
+* Output folder: where to write the `.ota` file (empty = sketch folder)
+* `Build sketch OTA` builds the chosen sketch, `Build all examples OTA` builds all OptaLinker examples
+
+## Command line
+
+```
+optalinker-ota SKETCH [SKETCH...] [-o OUTPUT_DIR] [-l LIBRARY_DIR]
+optalinker-ota --examples [-l LIBRARY_DIR] [-o OUTPUT_DIR]
+optalinker-ota --bin firmware.bin [-o firmware.ota]
+```
+
+Examples:
+
+```
+optalinker-ota C:\Arduino\MySketch
+optalinker-ota --examples -l Z:\docker\OptaLinker -o Z:\docker\OptaLinker\extra\ota
+optalinker-ota --bin MySketch.ino.bin
+```
+
+* `SKETCH` : sketch folder or `.ino` file
+* `-l` : OptaLinker library folder (default: searched from sketch path)
+* `-o` : output folder (default: sketch folder), or output file with `--bin`
+* `--examples` : build all OptaLinker examples
+* `--bin` : only convert an existing `.bin` (exported from Arduino IDE) to `.ota`, without compilation
+
+Exit code is 0 on success, 1 on error.
+
+## Then
+
+Put the `.ota` file on your web server, set OptaLinker device "Update URL" to it,
+and publish the new version on MQTT topic `<base_topic>distant/ota/version` (see main README, OTA section).

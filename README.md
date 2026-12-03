@@ -175,7 +175,11 @@ __OTA file__
 
 To learn more about OTA and on how to create `.ota` file, see official documentation at https://docs.arduino.cc/tutorials/portenta-h7/over-the-air-update/ 
 
-The OptaLinker library contains python tools to create OTA file. Available in "extra" directory. (There is also a compiled dll version for Windows 11) 
+The simplest way to create an OTA file is the OptaLinker OTA tool: it compiles your sketch and creates its `.ota` file in one step, 
+installing arduino-cli, Opta core and libraries by itself. See `extra/tools/README.md`. 
+Windows executables (`optalinker-ota-gui.exe` window version, `optalinker-ota.exe` command line version) are attached to each release.
+
+The OptaLinker library also contains the original python tools to create OTA file from an exported binary. Available in "extra" directory. (There is also a compiled dll version for Windows 11) 
 There is also some .ota files from example .ino sketch to test OTA update. 
 
 __OTA workflow__

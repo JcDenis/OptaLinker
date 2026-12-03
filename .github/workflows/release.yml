@@ -88,3 +88,11 @@ jobs:
             - Release: ${{ steps.repository.outputs.repository-name }} ${{ needs.check_release.outputs.version }} 
             - Download URL: ${{ steps.download.outputs.download-url }} 
             
+
+  ota_tool:
+    needs: [check_release, do_release]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/ota-tool.yml
+    with:
+      release-tag: 'v${{ github.event.inputs.version }}'

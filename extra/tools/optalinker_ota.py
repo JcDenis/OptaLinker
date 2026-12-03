@@ -1,0 +1,534 @@
+#!/usr/bin/env python3
+"""
+OptaLinker OTA tool.
+
+Build an Arduino Opta sketch and create its OTA file (.ota) in one step.
+
+- Installs its own arduino-cli, Opta board core and libraries on first run
+  (in its own folder, it does not touch your Arduino IDE installation).
+- Compiles the sketch with OptaLinker settings (Opta, flash split 2MB M7, main core, no security).
+- Compresses the binary (LZSS) and adds the OTA header (magic number, length, CRC32).
+
+No other dependency than Python 3.8+ (or the Windows .exe built from this file).
+
+Usage:
+  Without argument: opens a small window.
+  optalinker-ota SKETCH [SKETCH...] [-o OUTPUT_DIR] [-l LIBRARY_DIR]
+  optalinker-ota --examples [-l LIBRARY_DIR] [-o OUTPUT_DIR]
+  optalinker-ota --bin firmware.bin [-o firmware.ota]
+
+License: CERN-OHL-P-2.0 (same as OptaLinker).
+LZSS encoder ported from Haruhiko Okumura's public domain lzss.c (as used by Arduino_Portenta_OTA).
+"""
+
+import argparse
+import os
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import threading
+import urllib.request
+import zipfile
+import zlib
+
+TOOL_VERSION = "1.0.0"
+
+ARDUINO_CLI_VERSION = "1.6.0"
+CORE = "arduino:mbed_opta"
+CORE_VERSION = "4.6.0"
+FQBN = "arduino:mbed_opta:opta:split=100_0,target_core=cm7,security=none"
+OPTA_MAGIC = 0x23410064  # Opta VID/PID
+
+# ---------------------------------------------------------------------------
+# LZSS encoder (byte identical to lzss.c with EI=11, EJ=4, P=1)
+# ---------------------------------------------------------------------------
+
+EI = 11
+EJ = 4
+P = 1
+N = 1 << EI
+F = (1 << EJ) + 1
+
+
+def lzss_encode(data: bytes) -> bytes:
+    """Compress data, same output as lzss.c encode()."""
+    out = bytearray()
+    bitbuf = 0
+    nbits = 0
+
+    def put(value, count):
+        nonlocal bitbuf, nbits
+        bitbuf = (bitbuf << count) | value
+        nbits += count
+        while nbits >= 8:
+            nbits -= 8
+            out.append((bitbuf >> nbits) & 0xFF)
+        bitbuf &= (1 << nbits) - 1
+
+    size = len(data)
+    pos = 0  # next byte of data to read
+    buffer = bytearray(b" " * (N - F)) + bytearray(N * 2 - (N - F))
+    # initial fill
+    chunk = data[pos:pos + (N * 2 - (N - F))]
+    buffer[N - F:N - F + len(chunk)] = chunk
+    pos += len(chunk)
+    bufferend = N - F + len(chunk)
+    r = N - F
+    s = 0
+
+    while r < bufferend:
+        f1 = F if F <= bufferend - r else bufferend - r
+        c = buffer[r]
+        x = 0
+        y = 1
+        # Longest match in [s, r-1], the closest one (highest index) for this length.
+        # A match of length L implies a match of length L-1, so binary search on length.
+        if r > s and f1 >= 2:
+            lo, hi = 2, f1
+            best_i = -1
+            best_len = 1
+            while lo <= hi:
+                mid = (lo + hi) // 2
+                i = buffer.rfind(buffer[r:r + mid], s, r - 1 + mid)
+                if i >= 0:
+                    best_i, best_len = i, mid
+                    lo = mid + 1
+                else:
+                    hi = mid - 1
+            if best_i >= 0:
+                x, y = best_i, best_len
+        if y <= P:
+            y = 1
+            put(1, 1)
+            put(c, 8)
+        else:
+            put(0, 1)
+            put(x & (N - 1), EI)
+            put(y - 2, EJ)
+        r += y
+        s += y
+        if r >= N * 2 - F:
+            buffer[0:N] = buffer[N:2 * N]
+            bufferend -= N
+            r -= N
+            s -= N
+            need = N * 2 - bufferend
+            chunk = data[pos:pos + need]
+            buffer[bufferend:bufferend + len(chunk)] = chunk
+            pos += len(chunk)
+            bufferend += len(chunk)
+
+    if nbits > 0:
+        out.append((bitbuf << (8 - nbits)) & 0xFF)
+    return bytes(out)
+
+
+def lzss_decode(data: bytes) -> bytes:
+    """Decompress data, same as lzss.c decode() (used to check encoding)."""
+    out = bytearray()
+    buffer = bytearray(b" " * N)
+    r = N - F
+    bitpos = 0
+    total = len(data) * 8
+
+    def get(n):
+        nonlocal bitpos
+        if bitpos + n > total:
+            return None
+        v = 0
+        for _ in range(n):
+            v = (v << 1) | ((data[bitpos >> 3] >> (7 - (bitpos & 7))) & 1)
+            bitpos += 1
+        return v
+
+    while True:
+        c = get(1)
+        if c is None:
+            break
+        if c:
+            c = get(8)
+            if c is None:
+                break
+            out.append(c)
+            buffer[r] = c
+            r = (r + 1) & (N - 1)
+        else:
+            i = get(EI)
+            if i is None:
+                break
+            j = get(EJ)
+            if j is None:
+                break
+            for k in range(j + 2):
+                c = buffer[(i + k) & (N - 1)]
+                out.append(c)
+                buffer[r] = c
+                r = (r + 1) & (N - 1)
+    return bytes(out)
+
+
+def make_ota(bin_data: bytes, check: bool = True) -> bytes:
+    """Create OTA file content from a sketch binary (same as lzss.py + bin2ota.py OPTA)."""
+    compressed = lzss_encode(bin_data)
+    if check and lzss_decode(compressed)[:len(bin_data)] != bin_data:
+        raise RuntimeError("LZSS check failed")
+    # magic number + version (compression flag set)
+    payload = OPTA_MAGIC.to_bytes(4, "little") + bytes([0, 0, 0, 0, 0, 0, 0, 0x40]) + compressed
+    return len(payload).to_bytes(4, "little") + zlib.crc32(payload).to_bytes(4, "little") + payload
+
+
+# ---------------------------------------------------------------------------
+# arduino-cli management
+# ---------------------------------------------------------------------------
+
+def tool_home() -> str:
+    if os.name == "nt":
+        base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+        return os.path.join(base, "OptaLinkerOta")
+    return os.path.join(os.path.expanduser("~"), ".local", "share", "optalinker-ota")
+
+
+class Builder:
+    def __init__(self, log=print):
+        self.log = log
+        self.home = tool_home()
+        self.cli = os.path.join(self.home, "arduino-cli.exe" if os.name == "nt" else "arduino-cli")
+        self.env = dict(os.environ)
+        self.env["ARDUINO_DIRECTORIES_DATA"] = os.path.join(self.home, "data")
+        self.env["ARDUINO_DIRECTORIES_DOWNLOADS"] = os.path.join(self.home, "staging")
+        self.env["ARDUINO_DIRECTORIES_USER"] = os.path.join(self.home, "user")
+        self.env["ARDUINO_UPDATER_ENABLE_NOTIFICATION"] = "false"
+
+    def run(self, args, check=True):
+        self.log("> arduino-cli " + " ".join(args))
+        kwargs = {}
+        if os.name == "nt":
+            kwargs["creationflags"] = 0x08000000  # CREATE_NO_WINDOW
+        proc = subprocess.Popen([self.cli] + args, env=self.env, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", **kwargs)
+        lines = []
+        for line in proc.stdout:
+            line = line.rstrip()
+            # skip download progress lines
+            if line and "%" not in line:
+                self.log(line)
+            lines.append(line)
+        proc.wait()
+        if check and proc.returncode != 0:
+            raise RuntimeError("arduino-cli failed (" + " ".join(args[:2]) + ")")
+        return proc.returncode, lines
+
+    def install_cli(self):
+        if os.path.isfile(self.cli):
+            return
+        os.makedirs(self.home, exist_ok=True)
+        system = platform.system()
+        if system == "Windows":
+            name = "arduino-cli_%s_Windows_64bit.zip" % ARDUINO_CLI_VERSION
+        elif system == "Darwin":
+            name = "arduino-cli_%s_macOS_64bit.tar.gz" % ARDUINO_CLI_VERSION
+        else:
+            name = "arduino-cli_%s_Linux_64bit.tar.gz" % ARDUINO_CLI_VERSION
+        url = "https://downloads.arduino.cc/arduino-cli/" + name
+        self.log("Downloading " + url)
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = os.path.join(tmp, name)
+            urllib.request.urlretrieve(url, archive)
+            exe = os.path.basename(self.cli)
+            if name.endswith(".zip"):
+                with zipfile.ZipFile(archive) as z:
+                    with z.open(exe) as src, open(self.cli, "wb") as dst:
+                        shutil.copyfileobj(src, dst)
+            else:
+                with tarfile.open(archive) as t:
+                    member = t.getmember(exe)
+                    with t.extractfile(member) as src, open(self.cli, "wb") as dst:
+                        shutil.copyfileobj(src, dst)
+                os.chmod(self.cli, 0o755)
+        self.log("arduino-cli %s installed in %s" % (ARDUINO_CLI_VERSION, self.home))
+
+    def install_core(self):
+        _, lines = self.run(["core", "list"], check=False)
+        for line in lines:
+            parts = line.split()
+            if len(parts) >= 2 and parts[0] == CORE and parts[1] == CORE_VERSION:
+                return
+        self.run(["core", "update-index"])
+        self.run(["core", "install", "%s@%s" % (CORE, CORE_VERSION)])
+
+    def install_libraries(self, library_dir):
+        wanted = read_depends(library_dir)
+        if not wanted:
+            return
+        _, lines = self.run(["lib", "list"], check=False)
+        installed = set()
+        for line in lines:
+            m = re.match(r"^(\S+)\s+(\d[\w.\-]*)", line)
+            if m:
+                installed.add((m.group(1).lower(), m.group(2)))
+        missing = []
+        for name, version in wanted:
+            key = name.replace(" ", "_").lower()
+            if version is None:
+                if not any(k == key for k, _ in installed):
+                    missing.append(name)
+            elif (key, version) not in installed:
+                missing.append("%s@%s" % (name, version))
+        if missing:
+            self.run(["lib", "update-index"])
+            self.run(["lib", "install"] + missing)
+
+    def setup(self, library_dir):
+        self.install_cli()
+        self.install_core()
+        self.install_libraries(library_dir)
+
+    def compile(self, sketch, library_dir, build_dir):
+        args = ["compile", "-b", FQBN, "--build-path", build_dir]
+        if library_dir:
+            args += ["--library", library_dir]
+        args.append(sketch)
+        self.run(args)
+        name = os.path.basename(os.path.normpath(sketch))
+        binary = os.path.join(build_dir, name + ".ino.bin")
+        if not os.path.isfile(binary):
+            raise RuntimeError("Binary not found: " + binary)
+        return binary
+
+
+def read_depends(library_dir):
+    """Read 'depends' of library.properties: [(name, version or None)]."""
+    if not library_dir:
+        return []
+    path = os.path.join(library_dir, "library.properties")
+    if not os.path.isfile(path):
+        return []
+    result = []
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            if line.startswith("depends="):
+                for item in line[len("depends="):].split(","):
+                    item = item.strip()
+                    if not item:
+                        continue
+                    m = re.match(r"^(.+?)\s*\(\s*=\s*([^)]+)\)$", item)
+                    if m:
+                        result.append((m.group(1).strip(), m.group(2).strip()))
+                    else:
+                        result.append((item, None))
+    return result
+
+
+def find_library_dir(start):
+    """Find OptaLinker library folder (with library.properties) from a path, going up."""
+    path = os.path.abspath(start)
+    if os.path.isfile(path):
+        path = os.path.dirname(path)
+    while True:
+        props = os.path.join(path, "library.properties")
+        if os.path.isfile(props):
+            with open(props, encoding="utf-8", errors="replace") as f:
+                if "OptaLinker" in f.read().replace(" ", ""):
+                    return path
+        parent = os.path.dirname(path)
+        if parent == path:
+            return None
+        path = parent
+
+
+def sketch_dir(sketch):
+    sketch = os.path.abspath(sketch)
+    if os.path.isfile(sketch):
+        sketch = os.path.dirname(sketch)
+    return sketch
+
+
+def build_ota(sketches, library_dir=None, output_dir=None, log=print):
+    """Compile sketches and create their .ota files. Return list of created files."""
+    created = []
+    builder = Builder(log)
+    if not library_dir and sketches:
+        library_dir = find_library_dir(sketches[0])
+    if library_dir:
+        log("OptaLinker library: " + library_dir)
+    builder.setup(library_dir)
+    for sketch in sketches:
+        sketch = sketch_dir(sketch)
+        name = os.path.basename(sketch)
+        log("== " + name)
+        build_dir = os.path.join(builder.home, "build", name)
+        binary = builder.compile(sketch, library_dir, build_dir)
+        with open(binary, "rb") as f:
+            bin_data = f.read()
+        log("Creating OTA file...")
+        ota = make_ota(bin_data)
+        out_dir = output_dir or sketch
+        os.makedirs(out_dir, exist_ok=True)
+        target = os.path.join(out_dir, name + ".ota")
+        with open(target, "wb") as f:
+            f.write(ota)
+        log("%s: %d bytes -> %s (%d bytes)" % (name, len(bin_data), target, len(ota)))
+        created.append(target)
+    return created
+
+
+def examples_of(library_dir):
+    base = os.path.join(library_dir, "examples")
+    return [os.path.join(base, d) for d in sorted(os.listdir(base))
+            if os.path.isfile(os.path.join(base, d, d + ".ino"))]
+
+
+# ---------------------------------------------------------------------------
+# Window
+# ---------------------------------------------------------------------------
+
+def gui():
+    import tkinter as tk
+    from tkinter import filedialog, messagebox, scrolledtext
+
+    root = tk.Tk()
+    root.title("OptaLinker OTA " + TOOL_VERSION)
+    root.geometry("760x520")
+
+    here = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
+    default_lib = find_library_dir(here) or ""
+
+    sketch_var = tk.StringVar()
+    lib_var = tk.StringVar(value=default_lib)
+    out_var = tk.StringVar()
+
+    def row(label, var, command, r):
+        tk.Label(root, text=label).grid(row=r, column=0, sticky="w", padx=6, pady=4)
+        tk.Entry(root, textvariable=var).grid(row=r, column=1, sticky="we", padx=6)
+        tk.Button(root, text="...", width=4, command=command).grid(row=r, column=2, padx=6)
+
+    def pick_sketch():
+        path = filedialog.askopenfilename(title="Sketch (.ino)", filetypes=[("Arduino sketch", "*.ino")])
+        if path:
+            sketch_var.set(path)
+            if not lib_var.get():
+                lib_var.set(find_library_dir(path) or "")
+
+    def pick_lib():
+        path = filedialog.askdirectory(title="OptaLinker library folder")
+        if path:
+            lib_var.set(path)
+
+    def pick_out():
+        path = filedialog.askdirectory(title="Output folder")
+        if path:
+            out_var.set(path)
+
+    row("Sketch (.ino)", sketch_var, pick_sketch, 0)
+    row("OptaLinker library", lib_var, pick_lib, 1)
+    row("Output folder (empty = sketch folder)", out_var, pick_out, 2)
+    root.columnconfigure(1, weight=1)
+
+    logbox = scrolledtext.ScrolledText(root, height=20, state="disabled", font=("Consolas", 9))
+    logbox.grid(row=4, column=0, columnspan=3, sticky="nsew", padx=6, pady=6)
+    root.rowconfigure(4, weight=1)
+
+    def log(text):
+        def append():
+            logbox.configure(state="normal")
+            logbox.insert("end", text + "\n")
+            logbox.see("end")
+            logbox.configure(state="disabled")
+        root.after(0, append)
+
+    buttons = tk.Frame(root)
+    buttons.grid(row=3, column=0, columnspan=3, sticky="w", padx=6)
+
+    def start(sketches):
+        lib = lib_var.get() or None
+        out = out_var.get() or None
+        for b in buttons.winfo_children():
+            b.configure(state="disabled")
+
+        def work():
+            try:
+                files = build_ota(sketches, lib, out, log)
+                log("Done: %d OTA file(s)" % len(files))
+                root.after(0, lambda: messagebox.showinfo("OptaLinker OTA", "Done:\n" + "\n".join(files)))
+            except Exception as e:
+                log("ERROR: %s" % e)
+                root.after(0, lambda: messagebox.showerror("OptaLinker OTA", str(e)))
+            finally:
+                root.after(0, lambda: [b.configure(state="normal") for b in buttons.winfo_children()])
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def build_one():
+        if not sketch_var.get():
+            messagebox.showwarning("OptaLinker OTA", "Choose a sketch first")
+            return
+        start([sketch_var.get()])
+
+    def build_examples():
+        lib = lib_var.get()
+        if not lib or not os.path.isdir(os.path.join(lib, "examples")):
+            messagebox.showwarning("OptaLinker OTA", "Choose OptaLinker library folder first")
+            return
+        start(examples_of(lib))
+
+    tk.Button(buttons, text="Build sketch OTA", command=build_one).pack(side="left", padx=4, pady=4)
+    tk.Button(buttons, text="Build all examples OTA", command=build_examples).pack(side="left", padx=4, pady=4)
+
+    log("First build downloads arduino-cli, Opta core %s and libraries (a few hundred MB) into %s" % (CORE_VERSION, tool_home()))
+    root.mainloop()
+
+
+# ---------------------------------------------------------------------------
+# Command line
+# ---------------------------------------------------------------------------
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if not argv:
+        try:
+            gui()
+            return 0
+        except ImportError:
+            pass  # no tkinter: fall back to command line help
+
+    parser = argparse.ArgumentParser(prog="optalinker-ota", description="Build Arduino Opta sketches and create their OTA files.")
+    parser.add_argument("sketch", nargs="*", help="sketch folder or .ino file")
+    parser.add_argument("-l", "--library", help="OptaLinker library folder (default: found from sketch path)")
+    parser.add_argument("-o", "--output", help="output folder (default: sketch folder), or output file with --bin")
+    parser.add_argument("--examples", action="store_true", help="build all OptaLinker examples")
+    parser.add_argument("--bin", help="only convert an existing .bin to .ota (no compilation)")
+    parser.add_argument("--version", action="version", version="%(prog)s " + TOOL_VERSION)
+    args = parser.parse_args(argv)
+
+    try:
+        if args.bin:
+            with open(args.bin, "rb") as f:
+                bin_data = f.read()
+            target = args.output or os.path.splitext(args.bin)[0].replace(".ino", "") + ".ota"
+            with open(target, "wb") as f:
+                f.write(make_ota(bin_data))
+            print("%s -> %s" % (args.bin, target))
+            return 0
+
+        sketches = list(args.sketch)
+        library = args.library
+        if args.examples:
+            library = library or find_library_dir(os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))) or find_library_dir(os.getcwd())
+            if not library:
+                parser.error("OptaLinker library folder not found, use --library")
+            sketches += examples_of(library)
+        if not sketches:
+            parser.error("no sketch given")
+        build_ota(sketches, library, args.output)
+        return 0
+    except Exception as e:
+        print("ERROR: %s" % e, file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
