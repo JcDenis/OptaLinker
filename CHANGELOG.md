@@ -31,6 +31,8 @@ OptaLinker 1.4.1 - dev
 * Maintain Ethernet DHCP lease
 * Fix library.properties version, fix release workflow, update README and Modbus documentation
 * Update OTA examples to 1.4.1
+* Read firmware version in a version file next to the firmware file (firmware.json for firmware.ota), first check 1 minute after boot, to link a firmware URL to its version (test firmware on a second URL)
+* Do not restart an OTA update in progress, nor retry a failed one, on MQTT version announcement
 * Add OptaLinker OTA tool to compile a sketch and create its OTA file in one step (Windows executables attached to releases)
 
 OptaLinker 1.4.0 - 2026.11.04

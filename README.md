@@ -157,7 +157,7 @@ Command output state and device counters and device information topics:
 * `<base_topic><device_id>/output/reset = x` To reset partial counters for an ouput
 * `<base_topic><device_id>/output/set/x` To set state of an output with value `0` = OFF, `1` = ON
 * `<base_topic><device_id>/device/get` To force device information publishing (value doesn't matter)
-* `<base_topic>distant/ota/version` To alert board about a firmware update version (for all devices using this base topic)
+* `<base_topic>distant/ota/version` To alert board about a firmware update version (for all devices using this base topic), the board then checks the version file next to its firmware URL
 * `<base_topic>distant/watchdog` To alert board about distant server is alive
 
 Base topic must end with `/` (default `opta/`).
@@ -202,7 +202,9 @@ There is also some .ota files from example .ino sketch to test OTA update.
 __OTA workflow__
 
 On web server device configuration page, there is a field named "Firmware file URL", you must fill in with the URL of your firmware .ota file. 
-OptaLinker library listen on MQTT topic `<base topic>distant/ota/version` for latest available version. 
+OptaLinker library reads the firmware version in a version file next to the firmware file: `firmware.json` (`{"version":10401}`) for `firmware.ota`, 
+1 minute after boot then every hour. It also listens on MQTT topic `<base topic>distant/ota/version` to check now (this version is used if there is no version file). 
+To test a firmware on one device, put it on a second URL with its version file and set this URL on the test device only. 
 It is also possible to announce new firmware through modbus Holding Registers. (see modbus documentation) 
 Every hour, device check if a newer firmware version are available and if so, launch OTA update process. 
 In background, the firmware is downloaded and uncompressed, the bootloader is edited and if all is OK, device reboot and install new Firmware. 

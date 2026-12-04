@@ -467,6 +467,8 @@ constexpr char LabelWebConfigKeepMqtt[]   = "Get previous MQTT password";
 // OTA update
 constexpr char LabelUpdateCheck[]          = "Checking OTA update";
 constexpr char LabelUpdateUpgrade[]        = "Higher version bootloader required to perform OTA.\nPlease update the bootloader.\nFile -> Examples -> STM32H747_System -> STM32H747_manageBootloader";
+constexpr char LabelUpdateVersionFile[]     = "Firmware version from version file: ";
+constexpr char LabelUpdateVersionFileFail[] = "No firmware version file: ";
 constexpr char LabelUpdateNone[]           = "No new OTA firmware version";
 constexpr char LabelUpdateBeginFail[]      = "Failed to begin OTA firmware ";
 constexpr char LabelUpdateDownload[]       = "Starting OTA download ";

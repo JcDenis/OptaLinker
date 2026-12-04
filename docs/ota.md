@@ -36,18 +36,36 @@ The OTA tool can also convert an exported binary: `optalinker-ota --bin MySketch
 ## Update devices
 
 1. Put the `.ota` file on a web server reachable by the devices (HTTP or HTTPS).
-2. Set the device `updateUrl` setting to the file URL, for example `http://192.168.1.10/firmware/MySketch.ota`
+2. Put next to it a **version file**: same name with `.json` extension, containing the firmware version,
+   for example `MySketch.json` with `{"version":10401}` for `MySketch.ota` version 1.4.1.
+3. Set the device `updateUrl` setting to the firmware file URL, for example `http://192.168.1.10/firmware/MySketch.ota`
    (web configuration page field "Firmware file URL", or Modbus, see [Configuration](configuration.md)).
-3. Announce the new version number:
-   * MQTT: publish the version on `<base>distant/ota/version`, for example `10401` for 1.4.1.
-     All devices using this base topic receive it.
-   * or Modbus: write the version in the "OTA version" Holding Registers, the device password, then set "config validate" to 1
-     (see [Modbus server](modbusserver.md)). When an update is requested this way, the device does not reboot:
-     the configuration is stored and applied after the update reboot.
-4. The device starts the update if the announced version is higher than its own version (OptaLinker version as a number,
-   1.4.1 = `10401`), else it reports "up to date".
 
-The device also checks the announced version every hour. Serial command `check ota` prints the OTA state and requests a check.
+The device reads the version file 1 minute after boot, then every hour, and starts the update if this version is higher
+than its own version (OptaLinker version as a number, 1.4.1 = `10401`), else it reports "up to date".
+The firmware URL and its version are linked: each device gets the version of the firmware of its own URL.
+
+To check now instead of waiting for the next hourly check, request a check:
+
+* MQTT: publish the version on `<base>distant/ota/version`, for example `10401`. All devices using this base topic check their version file.
+* Modbus: write the version in the "OTA version" Holding Registers, the device password, then set "config validate" to 1
+  (see [Modbus server](modbusserver.md)). When an update is requested this way, the device does not reboot:
+  the configuration is stored and applied after the update reboot.
+* Serial command `check ota`, which also prints the OTA state.
+
+Without version file (a server that only serves the `.ota` file), the device uses the version announced by MQTT or Modbus, as before.
+
+## Test a firmware on one device
+
+1. Put the test firmware and its version file on a second URL, for example `http://192.168.1.10/firmware/MySketch-test.ota`
+   and `MySketch-test.json`.
+2. Set the `updateUrl` of the test device only to this second URL.
+3. The test device installs the test firmware, other devices keep their own URL and firmware.
+4. When the test is OK, put the new firmware on the main URL (the other devices update), and set back the main URL on the test device.
+
+A device never goes back to a lower version by itself.
+
+OptaEquipments manages this with its "test firmware" (see its documentation).
 
 The update runs in background and may take up to 10 minutes: the device keeps working normally, except the web server
 which is stopped during the download. The firmware is downloaded, decompressed, written for the bootloader,

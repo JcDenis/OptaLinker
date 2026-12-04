@@ -77,7 +77,7 @@ Device information is published on connection. Device information and all inputs
 | `<base><id>/input/get` | `<uid>` | Publish all values of this input |
 | `<base><id>/input/reset` | `<uid>` | Reset partial counters of this input |
 | `<base><id>/device/get` | any | Publish device information |
-| `<base>distant/ota/version` | version number, for example `10401` | Announce a new firmware version to **all devices** using this base topic (see [OTA](ota.md)) |
+| `<base>distant/ota/version` | version number, for example `10401` | Request all devices using this base topic to check for a firmware update now. Without version file next to the firmware, this version is used (see [OTA](ota.md)) |
 | `<base>distant/watchdog` | any | Tell devices the distant server is alive |
 
 Example: switch on output O1.3 of device 98: publish `1` on `opta/98/output/set/103`.

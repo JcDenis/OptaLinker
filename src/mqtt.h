@@ -233,7 +233,10 @@ private:
     String matchVersion = config.getMqttBase() + "distant/ota/version";
     if (topic == matchVersion) {
       version.setOtaVersion((uint32_t)payload.toInt());
-      version.setOtaState(OtaRequest);
+      // Do not interrupt an update in progress, nor retry after a failure (OTA can not begin twice)
+      if (version.getOtaState() != OtaOngoing && version.getOtaState() != OtaFail) {
+        version.setOtaState(OtaRequest);
+      }
     }
 
     // Get distant server watchdog ping

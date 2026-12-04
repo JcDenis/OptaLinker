@@ -340,6 +340,73 @@ private:
   volatile uint8_t _otaDownloading     = 0;
 
   /**
+   * OTA version file (JSON) download buffer.
+   */
+  char _otaJson[256]   = {0};
+  uint32_t _otaJsonLen = 0;
+
+  /**
+   * OTA version file download body callback.
+   */
+  static void otaJsonChunk(const char *data, uint32_t length) {
+    OptaLinker &ol = getInstance();
+
+    otaFeedWatchdog();
+    for (uint32_t i = 0; i < length && ol._otaJsonLen < sizeof(ol._otaJson) - 1; i++) {
+      ol._otaJson[ol._otaJsonLen++] = data[i];
+    }
+    ol._otaJson[ol._otaJsonLen] = '\0';
+  }
+
+  /**
+   * Get firmware version from the version file next to the firmware file.
+   *
+   * For update URL "http://server/path/firmware.ota", version file is "http://server/path/firmware.json",
+   * with content like {"version":10401}. This links a firmware URL to its version:
+   * a device configured with another URL (a test firmware for example) gets the version of this other firmware.
+   *
+   * Must be called from OTA thread, with web server stopped.
+   *
+   * @param   url     The firmware update URL
+   * @param   socket  The network socket to use
+   *
+   * @return  The firmware version, 0 if there is no version file or on error
+   */
+  uint32_t otaVersionFromUrl(String url, MbedSocketClass *socket) {
+    // Remove query and replace .ota extension by .json
+    int query = url.indexOf('?');
+    if (query >= 0) {
+      url = url.substring(0, query);
+    }
+    if (!url.endsWith(".ota")) {
+
+      return 0;
+    }
+    url = url.substring(0, url.length() - 4) + ".json";
+
+    _otaJsonLen = 0;
+    _otaJson[0] = '\0';
+    int length = socket->download(url.c_str(), url.startsWith("https://"), mbed::callback(otaJsonChunk));
+    if (length <= 0 || _otaJsonLen == 0) {
+      monitor->setMessage(LabelUpdateVersionFileFail + url, MonitorWarning);
+
+      return 0;
+    }
+
+    JsonDocument doc;
+    if (deserializeJson(doc, _otaJson) != DeserializationError::Ok || doc["version"].isNull()) {
+      monitor->setMessage(LabelUpdateVersionFileFail + url, MonitorWarning);
+
+      return 0;
+    }
+
+    uint32_t value = doc["version"].as<uint32_t>();
+    monitor->setMessage(LabelUpdateVersionFile + String(value), MonitorInfo);
+
+    return value;
+  }
+
+  /**
    * Feed board watchdog during OTA download and decompress.
    */
   static void otaFeedWatchdog() {
@@ -432,9 +499,28 @@ private:
         // Infinite loop
         while(1) {
           // Check every hour
-          if (ol.version->getOtaState() < OtaOngoing && (ol.version->getOtaState() == OtaRequest || (ol.state->getTime() - otaLast > otaDelay))) {
+          // Check 1 minute after boot, then every hour, or on request (MQTT, Modbus, serial)
+          uint8_t otaTime = otaLast == 0 ? ol.state->getTime() > 60000 : ol.state->getTime() - otaLast > otaDelay;
+          if (ol.version->getOtaState() < OtaOngoing && (ol.version->getOtaState() == OtaRequest || otaTime)) {
             otaLast = ol.state->getTime();
             String otaUrl = ol.config->getUpdateUrl();
+
+            // Firmware version from version file next to firmware file (takes precedence over announced version)
+            if (ol.network->isConnected() && otaUrl.length()) {
+              MbedSocketClass *jsonSocket = ol.network->isEthernet() ? static_cast<MbedSocketClass*>(&Ethernet) : static_cast<MbedSocketClass*>(&WiFi);
+              // Stop web server as download fails if web server is running!
+              uint8_t webStarted = ol.web->isStarted();
+              if (webStarted) {
+                ol.web->stopServer();
+              }
+              uint32_t urlVersion = ol.otaVersionFromUrl(otaUrl, jsonSocket);
+              if (webStarted) {
+                ol.web->startServer();
+              }
+              if (urlVersion > 0) {
+                ol.version->setOtaVersion(urlVersion);
+              }
+            }
 
             if (!ol.network->isConnected() || !otaUrl.length() || !ol.version->getOtaVersion()) {
               // Requirements missing
