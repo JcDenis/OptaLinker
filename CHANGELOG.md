@@ -3,7 +3,7 @@ TODO
 * Add io values stack (when offline)
 * Add full MQTT OTA update (missing binary)
 
-OptaLinker 1.4.2 - dev
+OptaLinker 1.4.2 - 2026.12.04
 ======================
 * Verify firmware SHA-256 fingerprint of the version file before installing an OTA update
 * OTA tool writes the version file (version and fingerprint) next to the .ota file
