@@ -12,7 +12,7 @@ It uses Arduino_Portenta_OTA, but not the Arduino IoT Cloud.
 The [OTA tool](../extra/tools/README.md) compiles your sketch and creates its `.ota` file in one step,
 installing arduino-cli, the board core and the libraries by itself:
 
-* Windows: `optalinker-ota-gui.exe` (window) or `optalinker-ota.exe` (command line), attached to each release.
+* Windows: `optalinker-ota-windows.zip` attached to each release, with `optalinker-ota-gui.exe` (window) and `optalinker-ota.exe` (command line).
 * Any system: `python extra/tools/optalinker_ota.py` (Python 3.8+).
 
 ```

@@ -28,8 +28,14 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install PyInstaller
-        run: python -m pip install --upgrade pip pyinstaller
+      # Bootloader compiled from source (with MSVC of the runner) instead of the prebuilt one:
+      # executables do not carry the well known PyInstaller bootloader signature (less antivirus false positives)
+      - name: Install PyInstaller (bootloader built from source)
+        env:
+          PYINSTALLER_COMPILE_BOOTLOADER: '1'
+        run: |
+          python -m pip install --upgrade pip wheel setuptools
+          python -m pip install --no-binary pyinstaller --no-cache-dir pyinstaller
 
       - name: Check LZSS encoder
         shell: bash
@@ -44,24 +50,26 @@ jobs:
           EOF
 
       - name: Build executables
-        run: |
-          pyinstaller --onefile --console --name optalinker-ota extra/tools/optalinker_ota.py
-          pyinstaller --onefile --windowed --name optalinker-ota-gui extra/tools/optalinker_ota.py
+        run: pyinstaller --noconfirm extra/tools/optalinker_ota.spec
 
       - name: Check command line executable
-        run: dist/optalinker-ota.exe --version
+        run: dist/OptaLinkerOta/optalinker-ota.exe --version
+
+      - name: Create zip
+        shell: pwsh
+        run: |
+          Copy-Item extra/tools/README.md dist/OptaLinkerOta/README.md
+          Compress-Archive -Path dist/OptaLinkerOta -DestinationPath dist/optalinker-ota-windows.zip
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: optalinker-ota-windows
-          path: |
-            dist/optalinker-ota.exe
-            dist/optalinker-ota-gui.exe
+          path: dist/optalinker-ota-windows.zip
 
       - name: Attach to release
         if: inputs.release-tag != ''
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ inputs.release-tag }}" dist/optalinker-ota.exe dist/optalinker-ota-gui.exe --clobber --repo "${{ github.repository }}"
+        run: gh release upload "${{ inputs.release-tag }}" dist/optalinker-ota-windows.zip --clobber --repo "${{ github.repository }}"

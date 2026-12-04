@@ -5,6 +5,7 @@ TODO
 
 OptaLinker 1.4.3 - dev
 ======================
+* OTA tool Windows executables delivered in a zip (one folder, no self-extracting single file, bootloader built from source, version information) to avoid antivirus false positives
 * OTA tool uses Arduino IDE 2 (arduino-cli, board cores and libraries) when it is installed, instead of downloading its own environment
 
 OptaLinker 1.4.2 - 2026.12.04

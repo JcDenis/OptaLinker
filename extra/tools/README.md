@@ -7,10 +7,15 @@ It replaces the manual steps "Export compiled binary" in Arduino IDE + `lzss.py`
 
 ## Download
 
-Windows executables are built by GitHub Actions and attached to each OptaLinker release:
+Windows executables are built by GitHub Actions and attached to each OptaLinker release in `optalinker-ota-windows.zip`.
+Unzip it anywhere, the `OptaLinkerOta` folder contains:
 
 * `optalinker-ota-gui.exe` : window version (double click)
 * `optalinker-ota.exe` : command line version
+* `_internal` : Python runtime shared by both executables (keep it next to them)
+
+Executables are not a self-extracting single file, their bootloader is compiled from source and they carry version information:
+this avoids most antivirus false positives and they start immediately. They are not signed.
 
 You can also run the Python script `optalinker_ota.py` directly (Python 3.8+, no other dependency) on Windows, Linux or macOS.
 
