@@ -1,0 +1,116 @@
+name: Arduino dependencies
+# Like Dependabot, for Arduino: every week, check newer versions of the libraries of library.properties
+# and of the Opta board core, compile all examples with them, and open (or update) a pull request.
+on:
+  schedule:
+    - cron: '17 5 * * 1'  # Monday 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: arduino-deps
+  cancel-in-progress: true
+
+env:
+  BRANCH: arduino-deps
+  FQBN: 'arduino:mbed_opta:opta:split=100_0,target_core=cm7,security=none'
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository master branch
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Check newer versions
+        id: deps
+        run: python extra/tools/arduino_deps.py --write --report "$RUNNER_TEMP/report.md"
+
+      - name: Setup arduino-cli
+        if: steps.deps.outputs.changed == 'true'
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Compile examples with new versions
+        if: steps.deps.outputs.changed == 'true'
+        shell: bash
+        run: |
+          report="$RUNNER_TEMP/report.md"
+          arduino-cli core update-index
+          arduino-cli core install "arduino:mbed_opta@${{ steps.deps.outputs.core }}"
+          arduino-cli lib update-index
+          libs=$(grep '^depends=' library.properties | cut -d= -f2- | sed -E 's/ *\(=([^)]*)\)/@\1/g' | tr ',' '\n')
+          echo "$libs" | while read -r lib; do [ -n "$lib" ] && arduino-cli lib install "$lib"; done
+          {
+            echo "## Build check"
+            echo ""
+            echo "All examples compiled with these versions (core ${{ steps.deps.outputs.core }}):"
+            echo ""
+          } >> "$report"
+          failed=0
+          for dir in examples/*/; do
+            name=$(basename "$dir")
+            if arduino-cli compile -b "$FQBN" --library . "$dir" > "$RUNNER_TEMP/$name.log" 2>&1; then
+              echo "* :white_check_mark: $name" >> "$report"
+            else
+              failed=1
+              {
+                echo "* :x: $name"
+                echo ""
+                echo '  ```'
+                tail -n 25 "$RUNNER_TEMP/$name.log" | sed 's/^/  /'
+                echo '  ```'
+              } >> "$report"
+            fi
+          done
+          {
+            echo ""
+            if [ "$failed" = 1 ]; then
+              echo "**Some examples do not compile with the new versions, do not merge as is.**"
+            else
+              echo "Compilation does not replace a test on a real Opta before merging."
+            fi
+          } >> "$report"
+          cat "$report"
+
+      - name: Open or update pull request
+        if: steps.deps.outputs.changed == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          report="$RUNNER_TEMP/report.md"
+          title="Update Arduino dependencies"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git commit -am "$title"
+          git push --force origin "$BRANCH"
+          pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --body-file "$report"
+            echo "Pull request #$pr updated"
+          elif gh pr create --base master --head "$BRANCH" --title "$title" --body-file "$report"; then
+            echo "Pull request created"
+          else
+            # Repository setting "Allow GitHub Actions to create and approve pull requests" may be off: open an issue instead
+            echo "Could not create pull request, opening an issue"
+            {
+              echo ""
+              echo "Branch \`$BRANCH\` has the changes: ${{ github.server_url }}/${{ github.repository }}/compare/master...$BRANCH"
+            } >> "$report"
+            issue=$(gh issue list --search "in:title \"$title\"" --state open --json number --jq '.[0].number')
+            if [ -n "$issue" ]; then
+              gh issue edit "$issue" --body-file "$report"
+            else
+              gh issue create --title "$title" --body-file "$report"
+            fi
+          fi
