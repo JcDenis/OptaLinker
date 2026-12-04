@@ -23,8 +23,8 @@ Analog expansions (A0602) are not supported yet.
 
 1. Boards manager: install `Arduino Mbed OS Opta Boards` version 4.6.0.
 2. Library manager: install the libraries listed in `library.properties` (`depends`), with these versions:
-   * ArduinoHttpClient 0.6.1
-   * MQTT (Joel Gaehwiler) 2.5.3
+   * ArduinoHttpClient 0.6.2
+   * MQTT (Joel Gaehwiler) 2.6.0
    * ArduinoJson 7.4.3
    * ArduinoRS485 1.1.1
    * ArduinoModbus 1.0.9
