@@ -13,6 +13,7 @@
 #include <Arduino.h>
 #include <mbed.h>
 #include <Arduino_Portenta_OTA.h>
+#include "mbedtls/sha256.h"
 
 #ifdef CORE_CM7
 
@@ -294,7 +295,7 @@ private:
    * Construct OptaLinker instance and construct library modules.
    */
   OptaLinker() {
-    version  = new OptaLinkerVersion(1, 4, 1);
+    version  = new OptaLinkerVersion(1, 4, 2);
     state    = new OptaLinkerState();
     monitor  = new OptaLinkerMonitor(*state);
     board    = new OptaLinkerBoard(*state, *monitor);
@@ -340,9 +341,18 @@ private:
   volatile uint8_t _otaDownloading     = 0;
 
   /**
+   * OTA firmware fingerprint.
+   *
+   * Expected SHA-256 of the .ota file (from version file, lowercase hex, empty if none)
+   * and SHA-256 computed while downloading.
+   */
+  String _otaSha256 = "";
+  mbedtls_sha256_context _otaShaContext;
+
+  /**
    * OTA version file (JSON) download buffer.
    */
-  char _otaJson[256]   = {0};
+  char _otaJson[512]   = {0};
   uint32_t _otaJsonLen = 0;
 
   /**
@@ -394,7 +404,20 @@ private:
     }
 
     JsonDocument doc;
-    if (deserializeJson(doc, _otaJson) != DeserializationError::Ok || doc["version"].isNull()) {
+    if (deserializeJson(doc, _otaJson) != DeserializationError::Ok) {
+      monitor->setMessage(LabelUpdateVersionFileFail + url, MonitorWarning);
+
+      return 0;
+    }
+
+    // Firmware fingerprint (optional)
+    if (!doc["sha256"].isNull()) {
+      _otaSha256 = doc["sha256"].as<String>();
+      _otaSha256.trim();
+      _otaSha256.toLowerCase();
+    }
+
+    if (doc["version"].isNull()) {
       monitor->setMessage(LabelUpdateVersionFileFail + url, MonitorWarning);
 
       return 0;
@@ -429,6 +452,7 @@ private:
     if (ol._otaFile) {
       fwrite(data, 1, length, ol._otaFile);
     }
+    mbedtls_sha256_update_ret(&ol._otaShaContext, (const unsigned char *)data, length);
 
     // Read total size from OTA header
     if (ol._otaBytes < 4) {
@@ -506,6 +530,7 @@ private:
             String otaUrl = ol.config->getUpdateUrl();
 
             // Firmware version from version file next to firmware file (takes precedence over announced version)
+            ol._otaSha256 = "";
             if (ol.network->isConnected() && otaUrl.length()) {
               MbedSocketClass *jsonSocket = ol.network->isEthernet() ? static_cast<MbedSocketClass*>(&Ethernet) : static_cast<MbedSocketClass*>(&WiFi);
               // Stop web server as download fails if web server is running!
@@ -568,6 +593,8 @@ private:
                 ol._otaStartTime = ol._otaReportTime = ol._otaProgressTime = millis();
                 ol._otaFile = fopen("/fs/UPDATE.BIN.LZSS", "wb");
                 int ota_download = 0;
+                mbedtls_sha256_init(&ol._otaShaContext);
+                mbedtls_sha256_starts_ret(&ol._otaShaContext, 0);
                 if (!ol._otaFile) {
                   ota_download = -1;
                 } else {
@@ -578,11 +605,28 @@ private:
                   ol._otaFile = nullptr;
                   ol.otaReport();
                 }
+                // Firmware fingerprint
+                unsigned char otaHash[32];
+                mbedtls_sha256_finish_ret(&ol._otaShaContext, otaHash);
+                mbedtls_sha256_free(&ol._otaShaContext);
+                char otaHashHex[65];
+                for (uint8_t i = 0; i < 32; i++) {
+                  sprintf(otaHashHex + (i * 2), "%02x", otaHash[i]);
+                }
+                otaHashHex[64] = '\0';
+
                 if (ota_download <= 0) {
                   ol.monitor->setMessage(LabelUpdateDownloadFail + String(ota_download), MonitorWarning);
                   ol.version->setOtaState(OtaFail);
 
+                } else if (ol._otaSha256.length() && !ol._otaSha256.equals(otaHashHex)) {
+                  // Downloaded file is not the expected one: do not install it
+                  ol.monitor->setMessage(LabelUpdateHashFail + String(otaHashHex), MonitorWarning);
+                  ol.version->setOtaState(OtaFail);
+
                 } else {
+                  ol.monitor->setMessage(String(ol._otaSha256.length() ? LabelUpdateHashOk : LabelUpdateHashNone) + String(otaHashHex), MonitorInfo);
+
                   ol.monitor->setMessage(String(ota_download) + " bytes stored.", MonitorInfo);
 
                   // Uncompress

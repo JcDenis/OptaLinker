@@ -36,8 +36,9 @@ The OTA tool can also convert an exported binary: `optalinker-ota --bin MySketch
 ## Update devices
 
 1. Put the `.ota` file on a web server reachable by the devices (HTTP or HTTPS).
-2. Put next to it a **version file**: same name with `.json` extension, containing the firmware version,
-   for example `MySketch.json` with `{"version":10401}` for `MySketch.ota` version 1.4.1.
+2. Put next to it a **version file**: same name with `.json` extension, containing the firmware version
+   and the SHA-256 fingerprint of the `.ota` file, for example `MySketch.json` for `MySketch.ota` version 1.4.1:
+   `{"version":10401,"sha256":"8c153b78..."}`. The OTA tool creates this file next to the `.ota` file.
 3. Set the device `updateUrl` setting to the firmware file URL, for example `http://192.168.1.10/firmware/MySketch.ota`
    (web configuration page field "Firmware file URL", or Modbus, see [Configuration](configuration.md)).
 
@@ -54,6 +55,14 @@ To check now instead of waiting for the next hourly check, request a check:
 * Serial command `check ota`, which also prints the OTA state.
 
 Without version file (a server that only serves the `.ota` file), the device uses the version announced by MQTT or Modbus, as before.
+
+## Fingerprint
+
+When the version file contains `sha256`, the device computes the SHA-256 of the downloaded `.ota` file
+and installs it only if it matches. Otherwise the update is canceled ("Wrong firmware fingerprint") and its state is Fail.
+This detects a corrupted file or a file replaced on the way. Without `sha256`, the file is not verified (only its CRC).
+
+Compute it with `sha256sum MySketch.ota` (Linux) or `certutil -hashfile MySketch.ota SHA256` (Windows), in lowercase hexadecimal.
 
 ## Test a firmware on one device
 
@@ -97,6 +106,7 @@ After a failure, the device does not retry until next reboot
 
 ## Security
 
-The firmware is not signed and its integrity is only checked by a CRC. Anyone able to publish on the MQTT base topic
+The firmware is not signed: the fingerprint of the version file detects a corrupted or replaced file, but someone able to
+impersonate the server can also serve a matching version file. Anyone able to publish on the MQTT base topic
 or to write Modbus registers can trigger an update, and with plain HTTP someone on the network could serve another file.
 Keep devices on a trusted network. See issue #8 for planned improvements.

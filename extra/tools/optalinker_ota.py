@@ -22,6 +22,8 @@ LZSS encoder ported from Haruhiko Okumura's public domain lzss.c (as used by Ard
 """
 
 import argparse
+import hashlib
+import json
 import os
 import platform
 import re
@@ -35,7 +37,7 @@ import urllib.request
 import zipfile
 import zlib
 
-TOOL_VERSION = "1.0.0"
+TOOL_VERSION = "1.1.0"
 
 ARDUINO_CLI_VERSION = "1.6.0"
 CORE = "arduino:mbed_opta"
@@ -300,6 +302,31 @@ class Builder:
         return binary
 
 
+def read_firmware_version(library_dir):
+    """Read OptaLinker version (firmware version) from library source, as a number: 1.4.1 = 10401. 0 if not found."""
+    if not library_dir:
+        return 0
+    path = os.path.join(library_dir, "src", "OptaLinker.h")
+    if not os.path.isfile(path):
+        return 0
+    with open(path, encoding="utf-8", errors="replace") as f:
+        m = re.search(r"OptaLinkerVersion\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)", f.read())
+    if not m:
+        return 0
+    return int(m.group(1)) * 10000 + int(m.group(2)) * 100 + int(m.group(3))
+
+
+def write_version_file(ota_path, ota_data, version):
+    """Write the version file next to the OTA file: firmware.json for firmware.ota, read by OptaLinker."""
+    content = {"sha256": hashlib.sha256(ota_data).hexdigest()}
+    if version > 0:
+        content = {"version": version, "sha256": content["sha256"]}
+    target = os.path.splitext(ota_path)[0] + ".json"
+    with open(target, "w", encoding="utf-8") as f:
+        json.dump(content, f)
+    return target
+
+
 def read_depends(library_dir):
     """Read 'depends' of library.properties: [(name, version or None)]."""
     if not library_dir:
@@ -356,6 +383,9 @@ def build_ota(sketches, library_dir=None, output_dir=None, log=print):
     if library_dir:
         log("OptaLinker library: " + library_dir)
     builder.setup(library_dir)
+    firmware_version = read_firmware_version(library_dir)
+    if firmware_version:
+        log("Firmware version: %d" % firmware_version)
     for sketch in sketches:
         sketch = sketch_dir(sketch)
         name = os.path.basename(sketch)
@@ -371,7 +401,8 @@ def build_ota(sketches, library_dir=None, output_dir=None, log=print):
         target = os.path.join(out_dir, name + ".ota")
         with open(target, "wb") as f:
             f.write(ota)
-        log("%s: %d bytes -> %s (%d bytes)" % (name, len(bin_data), target, len(ota)))
+        json_file = write_version_file(target, ota, firmware_version)
+        log("%s: %d bytes -> %s (%d bytes) + %s" % (name, len(bin_data), target, len(ota), os.path.basename(json_file)))
         created.append(target)
     return created
 
@@ -509,9 +540,12 @@ def main(argv=None):
             with open(args.bin, "rb") as f:
                 bin_data = f.read()
             target = args.output or os.path.splitext(args.bin)[0].replace(".ino", "") + ".ota"
+            ota = make_ota(bin_data)
             with open(target, "wb") as f:
-                f.write(make_ota(bin_data))
-            print("%s -> %s" % (args.bin, target))
+                f.write(ota)
+            # Firmware version is the OptaLinker version of the library given with --library
+            json_file = write_version_file(target, ota, read_firmware_version(args.library))
+            print("%s -> %s + %s" % (args.bin, target, os.path.basename(json_file)))
             return 0
 
         sketches = list(args.sketch)

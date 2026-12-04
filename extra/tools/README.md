@@ -25,7 +25,9 @@ You can also run the Python script `optalinker_ota.py` directly (Python 3.8+, no
    Folder is `%LOCALAPPDATA%\OptaLinkerOta` on Windows, `~/.local/share/optalinker-ota` on Linux and macOS.
 2. It compiles the sketch with OptaLinker settings: Opta, Flash split 2MB M7, Main core, Security none.
    The OptaLinker library used is the one you choose (your clone), not an installed copy.
-3. It compresses the binary (LZSS) and adds the OTA header (Opta magic number, length, CRC32).
+3. It compresses the binary (LZSS) and adds the OTA header (Opta magic number, length, CRC32),
+   then writes the version file next to it (`MySketch.json` for `MySketch.ota`) with the firmware version
+   (OptaLinker version of the library, `10401` for 1.4.1) and the SHA-256 fingerprint of the `.ota` file, read by OptaLinker.
    Output is byte identical to `lzss.py` + `bin2ota.py OPTA`.
    The compressed data is decompressed and compared to the binary before writing the `.ota` file.
 
@@ -59,6 +61,7 @@ optalinker-ota --bin MySketch.ino.bin
 * `-o` : output folder (default: sketch folder), or output file with `--bin`
 * `--examples` : build all OptaLinker examples
 * `--bin` : only convert an existing `.bin` (exported from Arduino IDE) to `.ota`, without compilation
+  (the version file gets the firmware version only if `-l` gives the OptaLinker library folder)
 
 Exit code is 0 on success, 1 on error.
 
