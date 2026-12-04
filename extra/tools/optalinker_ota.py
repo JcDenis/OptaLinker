@@ -33,11 +33,12 @@ import sys
 import tarfile
 import tempfile
 import threading
+import time
 import urllib.request
 import zipfile
 import zlib
 
-TOOL_VERSION = "1.2.0"
+TOOL_VERSION = "1.3.0"
 
 ARDUINO_CLI_VERSION = "1.6.0"
 CORE = "arduino:mbed_opta"
@@ -370,6 +371,49 @@ class Builder:
         self.install_core()
         self.install_libraries(library_dir)
 
+    def update_index(self):
+        """Refresh boards and libraries index once a day (to know newer versions), never fails."""
+        stamp = os.path.join(self.home, "index-update")
+        try:
+            if time.time() - os.path.getmtime(stamp) < 86400:
+                return
+        except OSError:
+            pass
+        rc1, _ = self.run(["core", "update-index"], check=False)
+        rc2, _ = self.run(["lib", "update-index"], check=False)
+        if rc1 == 0 and rc2 == 0:
+            os.makedirs(self.home, exist_ok=True)
+            with open(stamp, "w") as f:
+                f.write(time.strftime("%Y-%m-%d %H:%M:%S"))
+
+    def check_updates(self, library_dir):
+        """Return newer versions than OptaLinker tested ones: [(name, tested, newer, installed or None)]."""
+        self.update_index()
+        result = []
+        _, lines = self.run(["core", "list"], check=False)
+        for line in lines:
+            parts = line.split()
+            if len(parts) >= 3 and parts[0] == CORE:
+                newer = newest(parts[1], parts[2])
+                if version_key(newer) > version_key(CORE_VERSION):
+                    result.append((CORE, CORE_VERSION, newer, parts[1]))
+        wanted = [(n, v) for n, v in read_depends(library_dir) if v]
+        if wanted:
+            _, lines = self.run(["lib", "list"], check=False)
+            libs = {}
+            for line in lines:
+                parts = line.split()
+                if len(parts) >= 3 and re.match(r"^\d", parts[1]):
+                    libs[parts[0].lower()] = (parts[1], parts[2])
+            for name, version in wanted:
+                info = libs.get(name.replace(" ", "_").lower())
+                installed, available = info if info else (None, None)
+                # newer version may also exist in index for libraries not installed (own environment always has them)
+                newer = newest(installed or "0", available or "-")
+                if version_key(newer) > version_key(version):
+                    result.append((name, version, newer, installed))
+        return result
+
     def compile(self, sketch, library_dir, build_dir):
         args = ["compile", "-b", FQBN, "--build-path", build_dir]
         if library_dir:
@@ -381,6 +425,27 @@ class Builder:
         if not os.path.isfile(binary):
             raise RuntimeError("Binary not found: " + binary)
         return binary
+
+
+def version_key(version):
+    """Comparable key of a version string: '1.10.2' > '1.9.0'. Unknown parts count as 0."""
+    return tuple(int(x) if x.isdigit() else 0 for x in re.split(r"[.\-+]", version or "0"))
+
+
+def newest(*versions):
+    """Newest of version strings, '-' (none) ignored."""
+    found = [v for v in versions if v and v != "-" and re.match(r"^\d", v)]
+    return max(found, key=version_key) if found else "0"
+
+
+def format_updates(updates):
+    lines = []
+    for name, tested, newer, installed in updates:
+        line = "  %s %s (OptaLinker is tested with %s" % (name, newer, tested)
+        if installed and installed != tested:
+            line += ", %s installed and used" % installed
+        lines.append(line + ")")
+    return lines
 
 
 def read_firmware_version(library_dir):
@@ -455,8 +520,10 @@ def sketch_dir(sketch):
     return sketch
 
 
-def build_ota(sketches, library_dir=None, output_dir=None, log=print, use_ide=True):
-    """Compile sketches and create their .ota files. Return list of created files."""
+def build_ota(sketches, library_dir=None, output_dir=None, log=print, use_ide=True, updates=None):
+    """Compile sketches and create their .ota files. Return list of created files.
+
+    Newer versions of board core and libraries are added to updates list if given."""
     created = []
     builder = Builder(log, use_ide)
     if not library_dir and sketches:
@@ -485,6 +552,19 @@ def build_ota(sketches, library_dir=None, output_dir=None, log=print, use_ide=Tr
         json_file = write_version_file(target, ota, firmware_version)
         log("%s: %d bytes -> %s (%d bytes) + %s" % (name, len(bin_data), target, len(ota), os.path.basename(json_file)))
         created.append(target)
+    try:
+        found = builder.check_updates(library_dir)
+    except Exception as e:  # informative only, never fail a build for it
+        log("Could not check newer versions: %s" % e)
+        found = []
+    if found:
+        log("Newer versions available:")
+        for line in format_updates(found):
+            log(line)
+    else:
+        log("Board core and libraries are up to date with OptaLinker tested versions.")
+    if updates is not None:
+        updates.extend(found)
     return created
 
 
@@ -570,9 +650,13 @@ def gui():
 
         def work():
             try:
-                files = build_ota(sketches, lib, out, log, ide_var.get())
+                updates = []
+                files = build_ota(sketches, lib, out, log, ide_var.get(), updates)
                 log("Done: %d OTA file(s)" % len(files))
-                root.after(0, lambda: messagebox.showinfo("OptaLinker OTA", "Done:\n" + "\n".join(files)))
+                text = "Done:\n" + "\n".join(files)
+                if updates:
+                    text += "\n\nNewer versions available:\n" + "\n".join(format_updates(updates))
+                root.after(0, lambda: messagebox.showinfo("OptaLinker OTA", text))
             except Exception as e:
                 log("ERROR: %s" % e)
                 root.after(0, lambda: messagebox.showerror("OptaLinker OTA", str(e)))

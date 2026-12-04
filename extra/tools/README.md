@@ -44,6 +44,10 @@ You can also run the Python script `optalinker_ota.py` directly (Python 3.8+, no
    Output is byte identical to `lzss.py` + `bin2ota.py OPTA`.
    The compressed data is decompressed and compared to the binary before writing the `.ota` file.
 
+4. At the end, it tells if newer versions of the Opta core or of the libraries are available (or installed in Arduino IDE)
+   than the ones OptaLinker is tested with (`depends` of `library.properties`).
+   Boards and libraries index is refreshed once a day for this. It is only informative, nothing is updated.
+
 ## Window
 
 Run `optalinker-ota-gui.exe` (or `optalinker_ota.py` without argument):
