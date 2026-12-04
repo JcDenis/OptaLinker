@@ -55,17 +55,21 @@ jobs:
       - name: Check command line executable
         run: dist/OptaLinkerOta/optalinker-ota.exe --version
 
-      - name: Create zip
+      - name: Add README
         shell: pwsh
-        run: |
-          Copy-Item extra/tools/README.md dist/OptaLinkerOta/README.md
-          Compress-Archive -Path dist/OptaLinkerOta -DestinationPath dist/optalinker-ota-windows.zip
+        run: Copy-Item extra/tools/README.md dist/OptaLinkerOta/README.md
 
+      # GitHub always zips artifacts: upload the folder (the artifact zip contains OptaLinkerOta folder)
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: optalinker-ota-windows
-          path: dist/optalinker-ota-windows.zip
+          path: dist/OptaLinkerOta/
+
+      - name: Create release zip
+        if: inputs.release-tag != ''
+        shell: pwsh
+        run: Compress-Archive -Path dist/OptaLinkerOta -DestinationPath dist/optalinker-ota-windows.zip
 
       - name: Attach to release
         if: inputs.release-tag != ''
