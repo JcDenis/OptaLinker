@@ -4,7 +4,7 @@ TODO
 * Add full MQTT OTA update (missing binary)
 * Add full HTTP OTA update (missing version)
 
-OptaLinker 1.4.1 - dev
+OptaLinker 1.4.1 - 2026.12.04
 ======================
 * Fix expansion output command switching wrong output (O1.1 switched O1.0)
 * Fix solid state expansion (D16O8S) outputs never switched
