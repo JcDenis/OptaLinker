@@ -3,6 +3,10 @@ TODO
 * Add io values stack (when offline)
 * Add full MQTT OTA update (missing binary)
 
+OptaLinker 1.4.3 - dev
+======================
+* OTA tool uses Arduino IDE 2 (arduino-cli, board cores and libraries) when it is installed, instead of downloading its own environment
+
 OptaLinker 1.4.2 - 2026.12.04
 ======================
 * Verify firmware SHA-256 fingerprint of the version file before installing an OTA update

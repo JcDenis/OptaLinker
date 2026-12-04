@@ -4,8 +4,8 @@ OptaLinker OTA tool.
 
 Build an Arduino Opta sketch and create its OTA file (.ota) in one step.
 
-- Installs its own arduino-cli, Opta board core and libraries on first run
-  (in its own folder, it does not touch your Arduino IDE installation).
+- Uses Arduino IDE 2 when it is installed (its arduino-cli, board cores and libraries),
+  otherwise installs its own arduino-cli, Opta board core and libraries on first run (in its own folder).
 - Compiles the sketch with OptaLinker settings (Opta, flash split 2MB M7, main core, no security).
 - Compresses the binary (LZSS) and adds the OTA header (magic number, length, CRC32).
 
@@ -13,7 +13,7 @@ No other dependency than Python 3.8+ (or the Windows .exe built from this file).
 
 Usage:
   Without argument: opens a small window.
-  optalinker-ota SKETCH [SKETCH...] [-o OUTPUT_DIR] [-l LIBRARY_DIR]
+  optalinker-ota SKETCH [SKETCH...] [-o OUTPUT_DIR] [-l LIBRARY_DIR] [--no-ide]
   optalinker-ota --examples [-l LIBRARY_DIR] [-o OUTPUT_DIR]
   optalinker-ota --bin firmware.bin [-o firmware.ota]
 
@@ -37,7 +37,7 @@ import urllib.request
 import zipfile
 import zlib
 
-TOOL_VERSION = "1.1.0"
+TOOL_VERSION = "1.2.0"
 
 ARDUINO_CLI_VERSION = "1.6.0"
 CORE = "arduino:mbed_opta"
@@ -194,16 +194,83 @@ def tool_home() -> str:
     return os.path.join(os.path.expanduser("~"), ".local", "share", "optalinker-ota")
 
 
+def _ide_cli_candidates():
+    """Places where Arduino IDE 2 keeps its bundled arduino-cli."""
+    sub = os.path.join("resources", "app", "lib", "backend", "resources")
+    result = []
+    if os.name == "nt":
+        for var in ("ProgramFiles", "ProgramW6432", "ProgramFiles(x86)"):
+            base = os.environ.get(var)
+            if base:
+                result.append(os.path.join(base, "Arduino IDE", sub, "arduino-cli.exe"))
+        local = os.environ.get("LOCALAPPDATA")
+        if local:
+            result.append(os.path.join(local, "Programs", "Arduino IDE", sub, "arduino-cli.exe"))
+    elif platform.system() == "Darwin":
+        for base in ("/Applications", os.path.expanduser("~/Applications")):
+            result.append(os.path.join(base, "Arduino IDE.app", "Contents", "Resources", "app", "lib", "backend", "resources", "arduino-cli"))
+    else:
+        for base in ("/opt/arduino-ide", "/opt/Arduino IDE", "/usr/share/arduino-ide", os.path.expanduser("~/arduino-ide")):
+            result.append(os.path.join(base, sub, "arduino-cli"))
+    return result
+
+
+def find_arduino_ide():
+    """Find Arduino IDE 2: {cli, data, user, downloads} or None.
+
+    Folders come from the IDE configuration (~/.arduinoIDE/arduino-cli.yaml), with IDE defaults."""
+    cli = next((c for c in _ide_cli_candidates() if os.path.isfile(c)), None)
+    if not cli:
+        return None
+    if os.name == "nt":
+        data = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "Arduino15")
+    elif platform.system() == "Darwin":
+        data = os.path.expanduser("~/Library/Arduino15")
+    else:
+        data = os.path.expanduser("~/.arduino15")
+    dirs = {"data": data, "user": os.path.join(os.path.expanduser("~"), "Documents", "Arduino"), "downloads": None}
+    config = os.path.join(os.path.expanduser("~"), ".arduinoIDE", "arduino-cli.yaml")
+    if os.path.isfile(config):
+        section = False
+        with open(config, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if re.match(r"^directories:\s*$", line):
+                    section = True
+                    continue
+                if section and re.match(r"^\S", line):
+                    section = False
+                m = re.match(r"^\s+(data|user|downloads):\s*(.+?)\s*$", line)
+                if section and m:
+                    dirs[m.group(1)] = m.group(2).strip("'\"")
+    if not dirs["downloads"]:
+        dirs["downloads"] = os.path.join(dirs["data"], "staging")
+    dirs["cli"] = cli
+    return dirs
+
+
 class Builder:
-    def __init__(self, log=print):
+    def __init__(self, log=print, use_ide=True):
         self.log = log
         self.home = tool_home()
-        self.cli = os.path.join(self.home, "arduino-cli.exe" if os.name == "nt" else "arduino-cli")
+        self.ide = find_arduino_ide() if use_ide else None
         self.env = dict(os.environ)
-        self.env["ARDUINO_DIRECTORIES_DATA"] = os.path.join(self.home, "data")
-        self.env["ARDUINO_DIRECTORIES_DOWNLOADS"] = os.path.join(self.home, "staging")
-        self.env["ARDUINO_DIRECTORIES_USER"] = os.path.join(self.home, "user")
+        if self.ide:
+            self.cli = self.ide["cli"]
+            data, downloads, user = self.ide["data"], self.ide["downloads"], self.ide["user"]
+        else:
+            self.cli = os.path.join(self.home, "arduino-cli.exe" if os.name == "nt" else "arduino-cli")
+            data = os.path.join(self.home, "data")
+            downloads = os.path.join(self.home, "staging")
+            user = os.path.join(self.home, "user")
+        self.env["ARDUINO_DIRECTORIES_DATA"] = data
+        self.env["ARDUINO_DIRECTORIES_DOWNLOADS"] = downloads
+        self.env["ARDUINO_DIRECTORIES_USER"] = user
         self.env["ARDUINO_UPDATER_ENABLE_NOTIFICATION"] = "false"
+        if self.ide:
+            self.log("Using Arduino IDE: " + self.cli)
+            self.log("  boards: %s, libraries: %s" % (data, os.path.join(user, "libraries")))
+        else:
+            self.log("Using OptaLinker OTA environment: " + self.home)
 
     def run(self, args, check=True):
         self.log("> arduino-cli " + " ".join(args))
@@ -225,7 +292,7 @@ class Builder:
         return proc.returncode, lines
 
     def install_cli(self):
-        if os.path.isfile(self.cli):
+        if self.ide or os.path.isfile(self.cli):
             return
         os.makedirs(self.home, exist_ok=True)
         system = platform.system()
@@ -257,8 +324,15 @@ class Builder:
         _, lines = self.run(["core", "list"], check=False)
         for line in lines:
             parts = line.split()
-            if len(parts) >= 2 and parts[0] == CORE and parts[1] == CORE_VERSION:
-                return
+            if len(parts) >= 2 and parts[0] == CORE:
+                if parts[1] == CORE_VERSION:
+                    return
+                if self.ide:
+                    # Keep the board core version of Arduino IDE, do not change user installation
+                    self.log("WARNING: Arduino IDE has %s %s, OptaLinker is tested with %s" % (CORE, parts[1], CORE_VERSION))
+                    return
+        if self.ide:
+            self.log("Installing %s %s in Arduino IDE" % (CORE, CORE_VERSION))
         self.run(["core", "update-index"])
         self.run(["core", "install", "%s@%s" % (CORE, CORE_VERSION)])
 
@@ -275,12 +349,19 @@ class Builder:
         missing = []
         for name, version in wanted:
             key = name.replace(" ", "_").lower()
+            present = [v for k, v in installed if k == key]
             if version is None:
-                if not any(k == key for k, _ in installed):
+                if not present:
                     missing.append(name)
-            elif (key, version) not in installed:
-                missing.append("%s@%s" % (name, version))
+            elif version not in present:
+                if self.ide and present:
+                    # Keep the library version of Arduino IDE, do not change user installation
+                    self.log("WARNING: Arduino IDE has %s %s, OptaLinker is tested with %s" % (name, present[0], version))
+                else:
+                    missing.append("%s@%s" % (name, version))
         if missing:
+            if self.ide:
+                self.log("Installing missing libraries in Arduino IDE: " + ", ".join(missing))
             self.run(["lib", "update-index"])
             self.run(["lib", "install"] + missing)
 
@@ -374,10 +455,10 @@ def sketch_dir(sketch):
     return sketch
 
 
-def build_ota(sketches, library_dir=None, output_dir=None, log=print):
+def build_ota(sketches, library_dir=None, output_dir=None, log=print, use_ide=True):
     """Compile sketches and create their .ota files. Return list of created files."""
     created = []
-    builder = Builder(log)
+    builder = Builder(log, use_ide)
     if not library_dir and sketches:
         library_dir = find_library_dir(sketches[0])
     if library_dir:
@@ -431,6 +512,8 @@ def gui():
     sketch_var = tk.StringVar()
     lib_var = tk.StringVar(value=default_lib)
     out_var = tk.StringVar()
+    ide = find_arduino_ide()
+    ide_var = tk.BooleanVar(value=ide is not None)
 
     def row(label, var, command, r):
         tk.Label(root, text=label).grid(row=r, column=0, sticky="w", padx=6, pady=4)
@@ -457,6 +540,10 @@ def gui():
     row("Sketch (.ino)", sketch_var, pick_sketch, 0)
     row("OptaLinker library", lib_var, pick_lib, 1)
     row("Output folder (empty = sketch folder)", out_var, pick_out, 2)
+    ide_check = tk.Checkbutton(root, text="Use Arduino IDE (boards and libraries)" if ide else "Arduino IDE not found", variable=ide_var)
+    if not ide:
+        ide_check.configure(state="disabled")
+    ide_check.grid(row=5, column=0, columnspan=3, sticky="w", padx=6)
     root.columnconfigure(1, weight=1)
 
     logbox = scrolledtext.ScrolledText(root, height=20, state="disabled", font=("Consolas", 9))
@@ -479,10 +566,11 @@ def gui():
         out = out_var.get() or None
         for b in buttons.winfo_children():
             b.configure(state="disabled")
+        ide_check.configure(state="disabled")
 
         def work():
             try:
-                files = build_ota(sketches, lib, out, log)
+                files = build_ota(sketches, lib, out, log, ide_var.get())
                 log("Done: %d OTA file(s)" % len(files))
                 root.after(0, lambda: messagebox.showinfo("OptaLinker OTA", "Done:\n" + "\n".join(files)))
             except Exception as e:
@@ -490,6 +578,8 @@ def gui():
                 root.after(0, lambda: messagebox.showerror("OptaLinker OTA", str(e)))
             finally:
                 root.after(0, lambda: [b.configure(state="normal") for b in buttons.winfo_children()])
+                if ide:
+                    root.after(0, lambda: ide_check.configure(state="normal"))
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -509,7 +599,13 @@ def gui():
     tk.Button(buttons, text="Build sketch OTA", command=build_one).pack(side="left", padx=4, pady=4)
     tk.Button(buttons, text="Build all examples OTA", command=build_examples).pack(side="left", padx=4, pady=4)
 
-    log("First build downloads arduino-cli, Opta core %s and libraries (a few hundred MB) into %s" % (CORE_VERSION, tool_home()))
+    if ide:
+        log("Arduino IDE found: " + ide["cli"])
+        log("Its board cores and libraries are used (missing ones are installed in Arduino IDE).")
+        log("Uncheck \"Use Arduino IDE\" to use OptaLinker OTA own environment instead (%s)." % tool_home())
+    else:
+        log("Arduino IDE not found. First build downloads arduino-cli, Opta core %s and libraries" % CORE_VERSION)
+        log("(a few hundred MB) into %s, next builds reuse them." % tool_home())
     root.mainloop()
 
 
@@ -531,6 +627,7 @@ def main(argv=None):
     parser.add_argument("-l", "--library", help="OptaLinker library folder (default: found from sketch path)")
     parser.add_argument("-o", "--output", help="output folder (default: sketch folder), or output file with --bin")
     parser.add_argument("--examples", action="store_true", help="build all OptaLinker examples")
+    parser.add_argument("--no-ide", action="store_true", help="do not use Arduino IDE, use OptaLinker OTA own environment")
     parser.add_argument("--bin", help="only convert an existing .bin to .ota (no compilation)")
     parser.add_argument("--version", action="version", version="%(prog)s " + TOOL_VERSION)
     args = parser.parse_args(argv)
@@ -557,7 +654,7 @@ def main(argv=None):
             sketches += examples_of(library)
         if not sketches:
             parser.error("no sketch given")
-        build_ota(sketches, library, args.output)
+        build_ota(sketches, library, args.output, use_ide=not args.no_ide)
         return 0
     except Exception as e:
         print("ERROR: %s" % e, file=sys.stderr)
