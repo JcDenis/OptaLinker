@@ -91,6 +91,8 @@ jobs:
 
   ota_tool:
     needs: [check_release, do_release]
+    # Run even if a notification step of do_release fails (release is already created)
+    if: ${{ !cancelled() && needs.check_release.outputs.exists == 'false' }}
     permissions:
       contents: write
     uses: ./.github/workflows/ota-tool.yml
