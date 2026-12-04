@@ -5,6 +5,7 @@ TODO
 
 OptaLinker 1.4.3 - dev
 ======================
+* Update libraries ArduinoHttpClient 0.6.2 and MQTT 2.6.0
 * Add weekly workflow checking newer versions of Arduino libraries and Opta core (pull request with build check of all examples)
 * OTA tool Windows executables delivered in a zip (one folder, no self-extracting single file, bootloader built from source, version information) to avoid antivirus false positives
 * OTA tool tells if newer versions of the Opta core or of the libraries are available than the ones OptaLinker is tested with
