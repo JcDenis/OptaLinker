@@ -3,7 +3,7 @@ TODO
 * Add io values stack (when offline)
 * Add full MQTT OTA update (missing binary)
 
-OptaLinker 1.4.3 - dev
+OptaLinker 1.4.3 - 2026.12.07
 ======================
 * MQTT presence: `device/status` topic, `online` on connection, `offline` published by the broker as last will
 * Compile all examples on each push and pull request (GitHub Actions)
