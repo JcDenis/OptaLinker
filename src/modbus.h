@@ -220,6 +220,7 @@ private:
     setRegisterUint16(ModbusRegisterRs485 + ModbusRegisterRs485Type, config.getRs485Type());
     setRegisterUint32(ModbusRegisterRs485 + ModbusRegisterRs485Baudrate, config.getRs485Baudrate());
     setRegisterUint16(ModbusRegisterRs485 + ModbusRegisterRs485ToMqtt, config.getRs485ToMqtt());
+    setRegisterUint16(ModbusRegisterRs485 + ModbusRegisterRs485EndChar, config.getRs485EndChar());
 
     // Config - Modbus
     setRegisterUint16(ModbusRegisterModbus + ModbusRegisterModbusType, config.getModbusType());
@@ -341,6 +342,7 @@ private:
       config.setRs485Type(getHoldingRegisterUint16(ModbusRegisterRs485 + ModbusRegisterRs485Type));
       config.setRs485Baudrate(getHoldingRegisterUint32(ModbusRegisterRs485 + ModbusRegisterRs485Baudrate));
       config.setRs485ToMqtt(getHoldingRegisterUint16(ModbusRegisterRs485 + ModbusRegisterRs485ToMqtt));
+      config.setRs485EndChar(getHoldingRegisterUint16(ModbusRegisterRs485 + ModbusRegisterRs485EndChar));
 
       // Modbus
       config.setModbusType(getHoldingRegisterUint16(ModbusRegisterModbus + ModbusRegisterModbusType));

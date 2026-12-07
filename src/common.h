@@ -194,7 +194,7 @@ constexpr uint16_t ModbusRegisterAddress         = 10000; // 10011 to 10019 empt
 constexpr uint16_t ModbusRegisterFirmware        = 10020; // 10074 to 10079 empty
 constexpr uint16_t ModbusRegisterDevice          = 10080; // 10183 to 10189 empty
 constexpr uint16_t ModbusRegisterNetwork         = 10190; // 10308 to 10309 empty
-constexpr uint16_t ModbusRegisterRs485           = 10310; // 10314 to 10319 empty
+constexpr uint16_t ModbusRegisterRs485           = 10310; // 10315 to 10319 empty
 constexpr uint16_t ModbusRegisterModbus          = 10320; // 10326 to 10329 empty
 constexpr uint16_t ModbusRegisterMqtt            = 10330; // 10487 to 10489 empty
 constexpr uint16_t ModbusRegisterExpansion       = 10490; // 10543, 10544, 10598, 10599, 10653, 10654, 10708, 10709, 10763, 10764, 10818, 10819 empty
@@ -252,7 +252,8 @@ constexpr uint16_t ModbusRegisterNetworkPassword = 68; // T4
 constexpr uint16_t ModbusRegisterRs485Type     = 0; // T1, see Rs485Type
 constexpr uint16_t ModbusRegisterRs485Baudrate = 1; // T2
 constexpr uint16_t ModbusRegisterRs485ToMqtt   = 3; // T1, value 0~1
-// next 4
+constexpr uint16_t ModbusRegisterRs485EndChar  = 4; // T1, value 0~255
+// next 5
 
 // Offset starting at address ModbusRegisterModbus
 constexpr uint16_t ModbusRegisterModbusType = 0; // T1, see ModbusType
@@ -360,6 +361,7 @@ constexpr char LabelConfigSetTimeServer[]      = "Set time server to: ";
 constexpr char LabelConfigSetRs485Type[]       = "Set RS485 mode: ";
 constexpr char LabelConfigSetRs485Baudrate[]   = "Set RS485 baudrate to: ";
 constexpr char LabelConfigSetRs485ToMqtt[]     = "Set RS485 to MQTT to: ";
+constexpr char LabelConfigSetRs485EndChar[]    = "Set RS485 end of message character to: ";
 constexpr char LabelConfigSetNetworkIp[]       = "Set network IP to: ";
 constexpr char LabelConfigSetNetworkGateway[]  = "Set network Gateway to: ";
 constexpr char LabelConfigSetNetworkSubnet[]   = "Set network Subnet to: ";

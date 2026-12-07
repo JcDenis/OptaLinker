@@ -43,6 +43,7 @@ private:
   uint8_t _rs485Type = 0;
   uint32_t _rs485Baudrate = 9600;
   uint8_t _rs485ToMqtt = 0;
+  uint8_t _rs485EndChar = 0;
 
   uint8_t _modbusType = 0;
   IPAddress _modbusIp = { 0, 0, 0, 0};
@@ -236,6 +237,10 @@ public:
 	  if (!doc["rs485ToMqtt"].isNull()) {
 	    setRs485ToMqtt(doc["rs485ToMqtt"].as<int>());
 	  }
+	  // Optional (added in 1.4.4): configurations saved before keep default value
+	  if (!doc["rs485EndChar"].isNull()) {
+	    setRs485EndChar(doc["rs485EndChar"].as<int>());
+	  }
 
 	  if (!doc["modbusType"].isNull()) {
 	    setModbusType(doc["modbusType"].as<int>());
@@ -328,6 +333,7 @@ public:
 	  doc["rs485Type"] = getRs485Type();
 	  doc["rs485Baudrate"] = getRs485Baudrate();
 	  doc["rs485ToMqtt"] = getRs485ToMqtt();
+	  doc["rs485EndChar"] = getRs485EndChar();
 	  doc["modbusType"] = getModbusType();
 	  doc["modbusPort"] = getModbusPort();
 	  doc["networkDhcp"] = getNetworkDhcp();
@@ -371,6 +377,7 @@ public:
 	  setRs485Type(OPTALINKER_RS485_TYPE);
 	  setRs485Baudrate(OPTALINKER_RS485_BAUDRATE);
 	  setRs485ToMqtt(OPTALINKER_RS485_TOMQTT);
+	  setRs485EndChar(OPTALINKER_RS485_ENDCHAR);
 
 	  setModbusType(OPTALINKER_MODBUS_TYPE);
 	  setModbusIp(stringToIp(OPTALINKER_MODBUS_IP));
@@ -525,6 +532,23 @@ public:
 		if ((value == 0 || value == 1) && value != _rs485ToMqtt) {
 		  monitor.setMessage(LabelConfigSetRs485ToMqtt + String(value ? "Enable" : "Disable"), MonitorSuccess);
 		  _rs485ToMqtt = value;
+		}
+	}
+
+	/**
+	 * RS485 end of message character (ASCII code).
+	 *
+	 * 0 = end of line: \n or \r (sender adds \n), else this character only.
+	 */
+	uint8_t getRs485EndChar() const {
+
+	  return _rs485EndChar;
+	}
+
+	void setRs485EndChar(int value) {
+		if (value >= 0 && value <= 255 && value != _rs485EndChar) {
+		  monitor.setMessage(LabelConfigSetRs485EndChar + String(value), MonitorSuccess);
+		  _rs485EndChar = value;
 		}
 	}
 

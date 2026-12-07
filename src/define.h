@@ -90,6 +90,9 @@
 // Untis: 0~1. Default: 0. Action: Redirect RS485 received message to MQTT
 #define OPTALINKER_RS485_TOMQTT 0
 
+// Units: 0~255. Default: 0. Action: RS485 end of message character (ASCII code), 0 = end of line (\n or \r)
+#define OPTALINKER_RS485_ENDCHAR 0
+
 
 // Modbus
 

@@ -114,7 +114,7 @@ see [Modbus client](modbusclient.md) and [Modbus server](modbusserver.md).
 
 ### RS485 (`linker.rs485`)
 
-`send(message)`, `incoming()`, `received()`, `isSender()`, `isReceiver()`, see [RS485](rs485.md).
+`send(message)`, `incoming()`, `received()`, `isSender()`, `isReceiver()`, `getEndChar()`, see [RS485](rs485.md).
 
 ### Board (`linker.board`)
 

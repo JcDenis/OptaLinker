@@ -435,6 +435,23 @@ const char web_device_html[] = R"rawliteral(
         <p>Only for Opta RS485 and Opta Wifi board.<br />This value is also used for Modbus RTU.</p>
       </div>
 
+      <div class="field">
+        <label for="rs485EndCharPreset">RS485 end of message:</label>
+        <select id="rs485EndCharPreset">
+          <option value="0">End of line (\n or \r)</option>
+          <option value="10">LF \n (10)</option>
+          <option value="13">CR \r (13)</option>
+          <option value="3">ETX (3)</option>
+          <option value="4">EOT (4)</option>
+          <option value="23">ETB (23)</option>
+          <option value="59">; (59)</option>
+          <option value="35"># (35)</option>
+          <option value="-1">Other ASCII code</option>
+        </select>
+        <input type="number" id="rs485EndChar" name="rs485EndChar" min="0" max="255" value="0" />
+        <p>Character that ends a message, as ASCII code (0 = \n or \r).<br />The sender adds it to messages that do not end with it.</p>
+      </div>
+
     </div>
     
     <div class="part">
@@ -647,6 +664,10 @@ const char web_device_html[] = R"rawliteral(
         document.getElementById('timeOffset').value = data.timeOffset;
         document.getElementById('timeServer').value = data.timeServer;
         document.getElementById('rs485Baudrate').value = data.rs485Baudrate;
+        const rs485EndChar = data.rs485EndChar !== undefined ? data.rs485EndChar : 0;
+        document.getElementById('rs485EndChar').value = rs485EndChar;
+        const rs485EndCharPreset = document.getElementById('rs485EndCharPreset');
+        rs485EndCharPreset.value = [...rs485EndCharPreset.options].some(o => o.value == rs485EndChar) ? rs485EndChar : '-1';
         document.getElementById('modbusPort').value = data.modbusPort;
         document.getElementById('networkSsid').value = data.networkSsid;
         document.getElementById('networkPassword').value = data.networkPassword;
@@ -745,6 +766,20 @@ const char web_device_html[] = R"rawliteral(
       }
     }
 
+    // RS485 end of message: preset list fills the ASCII code, a typed code selects its preset (or "Other")
+    const endCharPreset = document.getElementById('rs485EndCharPreset');
+    const endCharCode = document.getElementById('rs485EndChar');
+    endCharPreset.addEventListener('change', () => {
+      if (endCharPreset.value !== '-1') {
+        endCharCode.value = endCharPreset.value;
+      } else {
+        endCharCode.focus();
+      }
+    });
+    endCharCode.addEventListener('input', () => {
+      endCharPreset.value = [...endCharPreset.options].some(o => o.value === endCharCode.value) ? endCharCode.value : '-1';
+    });
+
     const form = document.getElementById('configForm');
 
     form.addEventListener('submit', async (e) => {
@@ -766,6 +801,7 @@ const char web_device_html[] = R"rawliteral(
         timeServer: formData.get('timeServer'),
         rs485Baudrate: parseInt(formData.get('rs485Baudrate'), 10),
         rs485ToMqtt: 0,
+        rs485EndChar: Math.min(255, Math.max(0, parseInt(formData.get('rs485EndChar'), 10) || 0)),
         modbusPort: parseInt(formData.get('modbusPort'), 10),
         modbusIp: [ formData.get('modbusIp0'), formData.get('modbusIp1'), formData.get('modbusIp2'), formData.get('modbusIp3') ],
         networkIp: [ formData.get('networkIp0'), formData.get('networkIp1'), formData.get('networkIp2'), formData.get('networkIp3') ],
@@ -792,7 +828,7 @@ const char web_device_html[] = R"rawliteral(
 
       const rs485MqttButton = document.querySelector('.rs485ToMqtt button.selected');
       if (rs485MqttButton) {
-        config.rs485ToMqtt = rs485Button.getAttribute('data-value') === '1' ? 1 : 0;
+        config.rs485ToMqtt = rs485MqttButton.getAttribute('data-value') === '1' ? 1 : 0;
       }
 
       const modbusButton = document.querySelector('.modbusType button.selected');

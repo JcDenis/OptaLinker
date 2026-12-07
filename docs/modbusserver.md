@@ -141,11 +141,12 @@ For Access point mode SSID is `optalinker` + device ID and password is `optalink
 
 ### RS485
 
-Length: 4
+Length: 5
 
 * 10310 ~ 10310 : T1 : CH : RS485 Type.
 * 10311 ~ 10312 : T2 : CH : Bauderate. (should be a standard valid value)
 * 10313 ~ 10313 : T1 : CH : Publish received message to MQTT. (only for 10310 RS485 type 1)
+* 10314 ~ 10314 : T1 : CH : End of message character, ASCII code 0 ~ 255. (0 = \n or \r)
 
 RS485 Type can be:
 * 0 : Disable.

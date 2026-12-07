@@ -46,7 +46,31 @@ private:
      RS485.setDelays(preDelay, postDelay);
   }
 
+  /**
+   * Check if a character ends a message.
+   *
+   * @param   c   The character
+   *
+   * @return  1 if end of message, else 0
+   */
+  uint8_t isEndChar(char c) {
+    uint8_t end = config.getRs485EndChar();
+
+    return (end == 0 ? (c == '\n' || c == '\r') : ((uint8_t) c == end)) ? 1 : 0;
+  }
+
 public:
+  /**
+   * Get end of message character added by sender.
+   *
+   * @return  The configured character, or \n for end of line (0)
+   */
+  char getEndChar() {
+    uint8_t end = config.getRs485EndChar();
+
+    return end == 0 ? '\n' : (char) end;
+  }
+
   OptaLinkerRs485(OptaLinkerMonitor &_monitor, OptaLinkerBoard &_board, OptaLinkerConfig &_config) : monitor(_monitor), board(_board), config(_config) {}
 
   uint8_t setup() {
@@ -109,20 +133,22 @@ public:
       _sleep = 0;
       RS485.receive();
       if (RS485.available() > 0) {
-        char r_message[40]; // Max message size is 40
+        char r_message[40]; // Max message size is 40 (39 characters + end of string)
         int r_index = 0;
-        uint32_t wait = millis() + 5;
+        uint32_t last = millis();
         while (1) {
-          delay(50); // Wait for more incoming data
           int r_int = RS485.read();
 
-          // Check if we goes faster than serial
           if (r_int != -1) {
+            last = millis();
             char r_char = (char) (byte) r_int;
 
-            // Check end of message // TODO: end char choice
-            if (r_char == '\n' || r_char == '\r') {
-              r_message[r_index] = '\0';
+            // End of message character is not kept, skip leading ones (second character of \r\n)
+            if (isEndChar(r_char)) {
+              if (r_index == 0) {
+
+                continue;
+              }
 
               break;
             }
@@ -132,20 +158,19 @@ public:
 
             // Buffer full: truncate message
             if (r_index >= (int)sizeof(r_message) - 1) {
-              r_message[r_index] = '\0';
 
               break;
             }
           } else {
-            // force stop reading after 150 ms
-            if (millis() - wait > 1000) {//watchdog.getTimeout()) {
-              //monitor.setMessage("Receiving partial RS485 message", MonitorWarning);
-              r_message[r_index] = '\0';
+            // No end of message character: stop after 1 second without data
+            if (millis() - last > 1000) {
 
               break;
             }
+            delay(1); // Wait for more incoming data
           }
         }
+        r_message[r_index] = '\0';
         board.pingTimeout();
         RS485.noReceive();
 
@@ -192,6 +217,10 @@ public:
 
       RS485.beginTransmission();
       RS485.print(msg);
+      // Add end of message character if message does not already end with it
+      if (msg.length() == 0 || !isEndChar(msg.charAt(msg.length() - 1))) {
+        RS485.write((uint8_t) getEndChar());
+      }
       RS485.endTransmission();
 
       _sleep = 1;

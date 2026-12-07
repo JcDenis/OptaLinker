@@ -87,6 +87,7 @@ See [Modbus server](modbusserver.md) and [Modbus client](modbusclient.md).
 | `rs485Type` | 0 | 0 ~ 2 | 0 = disabled, 1 = receiver, 2 = sender |
 | `rs485Baudrate` | 19200 | 1 ~ 921599 | RS485 speed in bauds (also used by Modbus RTU) |
 | `rs485ToMqtt` | 0 | 0 ~ 1 | Publish received RS485 messages to MQTT |
+| `rs485EndChar` | 0 | 0 ~ 255 | End of message character (ASCII code), 0 = `\n` or `\r`, see [RS485](rs485.md#end-of-message-character) |
 
 See [RS485](rs485.md).
 
