@@ -77,6 +77,7 @@ Other examples:
 | OptaLinkerMQTTWatchdog | Switch outputs off when the distant server stops sending its MQTT watchdog |
 | OptaLinkerModbusServer | Device as Modbus server, read its own registers |
 | OptaLinkerModbusClient | Device as Modbus client, read and write another OptaLinker device |
+| OptaLinkerModbusMeters | Device as Modbus RTU client, read several energy meters on the RS485 bus |
 | OptaLinkerRS485Sender | Send text messages on RS485 |
 | OptaLinkerRS485Receiver | Receive text messages on RS485 |
 

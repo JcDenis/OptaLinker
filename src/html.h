@@ -483,6 +483,19 @@ const char web_device_html[] = R"rawliteral(
         <p>This is the port of the distant modbus TCP server.</p>
       </div>
 
+      <div class="field onlyRS485">
+        <label for="modbusFrame">RTU frame format:</label>
+        <select id="modbusFrame" name="modbusFrame">
+          <option value="0">8E1 (8 bits, even parity, 1 stop bit)</option>
+          <option value="1">8N1 (8 bits, no parity, 1 stop bit)</option>
+          <option value="2">8O1 (8 bits, odd parity, 1 stop bit)</option>
+          <option value="3">8N2 (8 bits, no parity, 2 stop bits)</option>
+          <option value="4">8E2 (8 bits, even parity, 2 stop bits)</option>
+          <option value="5">8O2 (8 bits, odd parity, 2 stop bits)</option>
+        </select>
+        <p>Only for Modbus RTU server or client. All devices of the bus must use the same format and baudrate.</p>
+      </div>
+
     </div>
 
     <div class="part">
@@ -669,6 +682,7 @@ const char web_device_html[] = R"rawliteral(
         const rs485EndCharPreset = document.getElementById('rs485EndCharPreset');
         rs485EndCharPreset.value = [...rs485EndCharPreset.options].some(o => o.value == rs485EndChar) ? rs485EndChar : '-1';
         document.getElementById('modbusPort').value = data.modbusPort;
+        document.getElementById('modbusFrame').value = data.modbusFrame !== undefined ? data.modbusFrame : 0;
         document.getElementById('networkSsid').value = data.networkSsid;
         document.getElementById('networkPassword').value = data.networkPassword;
         document.getElementById('mqttPort').value = data.mqttPort;
@@ -803,6 +817,7 @@ const char web_device_html[] = R"rawliteral(
         rs485ToMqtt: 0,
         rs485EndChar: Math.min(255, Math.max(0, parseInt(formData.get('rs485EndChar'), 10) || 0)),
         modbusPort: parseInt(formData.get('modbusPort'), 10),
+        modbusFrame: parseInt(formData.get('modbusFrame'), 10) || 0,
         modbusIp: [ formData.get('modbusIp0'), formData.get('modbusIp1'), formData.get('modbusIp2'), formData.get('modbusIp3') ],
         networkIp: [ formData.get('networkIp0'), formData.get('networkIp1'), formData.get('networkIp2'), formData.get('networkIp3') ],
         networkGateway: [ formData.get('networkGateway0'), formData.get('networkGateway1'), formData.get('networkGateway2'), formData.get('networkGateway3') ],

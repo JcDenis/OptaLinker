@@ -67,6 +67,32 @@ private:
    */
   uint32_t _updateLast = 0;
 
+  /**
+   * Wrong configuration passwords in a row (Modbus server).
+   */
+  uint8_t _passwordFails = 0;
+
+  /**
+   * Time of the third wrong password, configuration is locked for 1 minute after it.
+   */
+  uint32_t _passwordLockLast = 0;
+
+  /**
+   * Get serial configuration of Modbus RTU frame format.
+   *
+   * @return  The serial configuration (SERIAL_8E1...)
+   */
+  uint16_t getSerialConfig() {
+    switch (config.getModbusFrame()) {
+      case ModbusFrame8N1: return SERIAL_8N1;
+      case ModbusFrame8O1: return SERIAL_8O1;
+      case ModbusFrame8N2: return SERIAL_8N2;
+      case ModbusFrame8E2: return SERIAL_8E2;
+      case ModbusFrame8O2: return SERIAL_8O2;
+      default:             return SERIAL_8E1;
+    }
+  }
+
   void prepareRS485() {
      float  bitduration = 1.0f / config.getRs485Baudrate();
      uint32_t preDelay = bitduration * 10.0f * 1e6;
@@ -226,6 +252,7 @@ private:
     setRegisterUint16(ModbusRegisterModbus + ModbusRegisterModbusType, config.getModbusType());
     setRegisterIp(ModbusRegisterModbus + ModbusRegisterModbusIp, config.getModbusIp());
     setRegisterUint16(ModbusRegisterModbus + ModbusRegisterModbusPort, config.getModbusPort());
+    setRegisterUint16(ModbusRegisterModbus + ModbusRegisterModbusFrame, config.getModbusFrame());
 
     // Config - MQTT
     setRegisterIp(ModbusRegisterMqtt + ModbusRegisterMqttIp, config.getMqttIp());
@@ -299,9 +326,29 @@ private:
     // prevent infinite loop
     setHoldingRegister(ModbusRegisterFirmware + ModbusRegisterConfigValidate, 0);
 
-    if (!getHoldingRegisterString(ModbusRegisterFirmware + ModbusRegisterConfigPassword).equals(config.getDevicePassword())) {
+    // Read then clear written password at once: it must never stay readable in registers
+    String password = getHoldingRegisterString(ModbusRegisterFirmware + ModbusRegisterConfigPassword);
+    setRegisterString(ModbusRegisterFirmware + ModbusRegisterConfigPassword, String(""));
+
+    // Locked for 1 minute after 3 wrong passwords in a row
+    if (_passwordFails >= 3) {
+      if (millis() - _passwordLockLast < 60000) {
+        monitor.setMessage(LabelModbusRegisterLocked, MonitorWarning);
+
+        return;
+      }
+      _passwordFails = 0;
+    }
+
+    if (!password.equals(config.getDevicePassword())) {
       monitor.setMessage(LabelModbusRegisterMissmatch, MonitorWarning);
+      _passwordFails++;
+      if (_passwordFails >= 3) {
+        _passwordLockLast = millis();
+        monitor.setMessage(LabelModbusRegisterLocked, MonitorWarning);
+      }
     } else {
+      _passwordFails = 0;
       // OTA: a newer announced version requests an update
       uint8_t otaRequested = 0;
       uint32_t otaVersion = getHoldingRegisterUint32(ModbusRegisterFirmware + ModbusRegisterOtaVersion);
@@ -348,6 +395,7 @@ private:
       config.setModbusType(getHoldingRegisterUint16(ModbusRegisterModbus + ModbusRegisterModbusType));
       config.setModbusIp(getHoldingRegisterIp(ModbusRegisterModbus + ModbusRegisterModbusIp));
       config.setModbusPort(getHoldingRegisterUint16(ModbusRegisterModbus + ModbusRegisterModbusPort));
+      config.setModbusFrame(getHoldingRegisterUint16(ModbusRegisterModbus + ModbusRegisterModbusFrame));
 
       // MQTT
       config.setMqttIp(getHoldingRegisterIp(ModbusRegisterMqtt + ModbusRegisterMqttIp));
@@ -418,7 +466,6 @@ private:
         } else if (network.isStandard()) {
           board.setFreeze();
           if (_tcpWifiClient.requestFrom(_clientServerId, type, start, length) == 0) {
-              board.unsetFreeze();
               monitor.setMessage(String(_tcpWifiClient.lastError()), MonitorWarning);
           } else {
             for (uint16_t index = 0; index < length; index++) {
@@ -497,7 +544,7 @@ public:
         // Check Modbus RTU capability
         if (!board.isLite() && !rs485.isEnabled()) {
           prepareRS485();
-          if (!_rtuServer.begin(config.getDeviceId(), config.getRs485Baudrate(), SERIAL_8E1)) {
+          if (!_rtuServer.begin(config.getDeviceId(), config.getRs485Baudrate(), getSerialConfig())) {
             monitor.setMessage(LabelModbusBeginFail, MonitorFail);
             ret = 0;
           } else {
@@ -538,7 +585,7 @@ public:
         // Check Modbus RTU capability
         if (!board.isLite() && !rs485.isEnabled()) {
           prepareRS485();
-          if (!_rtuClient.begin(config.getRs485Baudrate(), SERIAL_8E1)) {
+          if (!_rtuClient.begin(config.getRs485Baudrate(), getSerialConfig())) {
             monitor.setMessage(LabelModbusBeginFail, MonitorFail);
             ret = 0;
           } else {
@@ -924,16 +971,79 @@ public:
     return 1;
   }
 
-  uint32_t getInputRegisterUint32(uint16_t start) {
+  uint32_t getInputRegisterUint32(uint16_t start, uint8_t order = ModbusOrderABCD) {
     int response[2];
 
-    return getRegisters(response, INPUT_REGISTERS, start, 2) == 0 ? 0 : toUint32(response, 0);
+    return getRegisters(response, INPUT_REGISTERS, start, 2) == 0 ? 0 : toUint32(response, 0, order);
   }
 
-  uint32_t getHoldingRegisterUint32(uint16_t start) {
+  uint32_t getHoldingRegisterUint32(uint16_t start, uint8_t order = ModbusOrderABCD) {
     int response[2];
 
-    return getRegisters(response, HOLDING_REGISTERS, start, 2) == 0 ? 0 : toUint32(response, 0);
+    return getRegisters(response, HOLDING_REGISTERS, start, 2) == 0 ? 0 : toUint32(response, 0, order);
+  }
+
+  /**
+   * Helpers for other Modbus devices (energy meters...).
+   *
+   * Standard Modbus types, not OptaLinker T3 type (sign register + value register).
+   */
+
+  /**
+   * Read a signed 16 bits value (one register, two's complement).
+   *
+   * @return  The value, 0 on failure
+   */
+  int16_t getInputRegisterSigned16(uint16_t start) {
+    int response[1];
+
+    return getRegisters(response, INPUT_REGISTERS, start, 1) == 0 ? 0 : (int16_t)(uint16_t)response[0];
+  }
+
+  int16_t getHoldingRegisterSigned16(uint16_t start) {
+    int response[1];
+
+    return getRegisters(response, HOLDING_REGISTERS, start, 1) == 0 ? 0 : (int16_t)(uint16_t)response[0];
+  }
+
+  /**
+   * Read a signed 32 bits value (two registers, two's complement).
+   *
+   * @param   start   The first register address
+   * @param   order   The word and byte order, see ModbusOrder
+   *
+   * @return  The value, 0 on failure
+   */
+  int32_t getInputRegisterSigned32(uint16_t start, uint8_t order = ModbusOrderABCD) {
+    int response[2];
+
+    return getRegisters(response, INPUT_REGISTERS, start, 2) == 0 ? 0 : (int32_t)toUint32(response, 0, order);
+  }
+
+  int32_t getHoldingRegisterSigned32(uint16_t start, uint8_t order = ModbusOrderABCD) {
+    int response[2];
+
+    return getRegisters(response, HOLDING_REGISTERS, start, 2) == 0 ? 0 : (int32_t)toUint32(response, 0, order);
+  }
+
+  /**
+   * Read a 32 bits float value (two registers, IEEE 754).
+   *
+   * @param   start   The first register address
+   * @param   order   The word and byte order, see ModbusOrder
+   *
+   * @return  The value, NAN on failure (check with isnan())
+   */
+  float getInputRegisterFloat(uint16_t start, uint8_t order = ModbusOrderABCD) {
+    int response[2];
+
+    return getRegisters(response, INPUT_REGISTERS, start, 2) == 0 ? NAN : toFloat(response, 0, order);
+  }
+
+  float getHoldingRegisterFloat(uint16_t start, uint8_t order = ModbusOrderABCD) {
+    int response[2];
+
+    return getRegisters(response, HOLDING_REGISTERS, start, 2) == 0 ? NAN : toFloat(response, 0, order);
   }
 
   uint8_t setRegisterUint32(uint16_t offset, uint32_t value) {
@@ -1001,17 +1111,46 @@ public:
     return response[start] == 0 ? 0 - response[start + 1] : response[start + 1];
   }
 
-  uint32_t toUint32(int *response, uint16_t start) {
+  uint32_t toUint32(int *response, uint16_t start, uint8_t order = ModbusOrderABCD) {
+    uint32_t first  = (uint16_t)response[start];
+    uint32_t second = (uint16_t)response[start + 1];
 
-    return (uint32_t)(response[start] << 16 | response[start + 1]);
+    // Bytes swapped in each word
+    if (order == ModbusOrderBADC || order == ModbusOrderDCBA) {
+      first  = ((first & 0xFF) << 8) | (first >> 8);
+      second = ((second & 0xFF) << 8) | (second >> 8);
+    }
+
+    // Low word first
+    if (order == ModbusOrderCDAB || order == ModbusOrderDCBA) {
+
+      return (second << 16) | first;
+    }
+
+    return (first << 16) | second;
+  }
+
+  float toFloat(int *response, uint16_t start, uint8_t order = ModbusOrderABCD) {
+    uint32_t bits = toUint32(response, start, order);
+    float value;
+    memcpy(&value, &bits, sizeof(value));
+
+    return value;
   }
 
   String toString(int *response, uint16_t start) {
-    char ret[config.MaxStringLength];
-    for (uint8_t i = 0; i < response[start]; i++) {
+    char ret[config.MaxStringLength + 1];
+    // Length comes from registers: never trust it
+    int length = response[start];
+    if (length < 0) {
+      length = 0;
+    } else if (length > config.MaxStringLength) {
+      length = config.MaxStringLength;
+    }
+    for (int i = 0; i < length; i++) {
       ret[i] = (char)response[start + 1 + i];
     }
-    ret[response[start]] = '\0';
+    ret[length] = '\0';
 
     return String(ret);
   }

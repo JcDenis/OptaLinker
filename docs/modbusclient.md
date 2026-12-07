@@ -3,14 +3,16 @@
 [Back to documentation](README.md)
 
 As Modbus client, an OptaLinker device reads and writes registers of another Modbus device (server),
-for example another OptaLinker device configured as Modbus server.
+for example another OptaLinker device configured as Modbus server, or energy meters on the RS485 bus.
 The library manages the connection, your sketch decides what to read and write.
 
 ## Settings
 
 * `modbusType` = 3 (RTU client, over RS485) or 4 (TCP client, over Ethernet or WiFi).
 * TCP: `modbusIp` and `modbusPort` of the server to reach.
-* RTU: `rs485Baudrate` (frame format 8E1). RS485 must be disabled (`rs485Type` = 0). Not available on Opta Lite.
+* RTU: `rs485Baudrate` and `modbusFrame` (frame format, 8E1 by default: 8N1, 8O1, 8N2, 8E2 and 8O2 are also available).
+  RS485 must be disabled (`rs485Type` = 0). Not available on Opta Lite.
+  All devices on the bus must use the same baudrate and frame format.
 
 See [Configuration](configuration.md#modbus).
 
@@ -42,6 +44,44 @@ All methods return an error value (-1, 0 or empty value) on failure.
 | `getCoil(offset)` / `setCoil(offset, state)` | Read or write a coil, `setCoil` returns -1 on failure |
 
 Value types (T1 ~ T5) and OptaLinker server addresses are described in [Modbus server](modbusserver.md).
+
+### Other Modbus devices (energy meters...)
+
+Other devices use standard Modbus types. These methods read them (`order` is optional, see below):
+
+| Method | Description |
+| --- | --- |
+| `getInputRegisterSigned16(start)` / `getHoldingRegisterSigned16(start)` | Signed 16 bits integer on 1 register (two's complement) |
+| `getInputRegisterUint32(start, order)` / `getHoldingRegisterUint32(start, order)` | Unsigned 32 bits integer on 2 registers |
+| `getInputRegisterSigned32(start, order)` / `getHoldingRegisterSigned32(start, order)` | Signed 32 bits integer on 2 registers (two's complement) |
+| `getInputRegisterFloat(start, order)` / `getHoldingRegisterFloat(start, order)` | 32 bits float on 2 registers (IEEE 754), `NAN` on failure: check with `isnan()` |
+
+Do not use `getInputRegisterInt16()` for other devices: it reads the OptaLinker T3 type (a sign register then a value register).
+
+32 bits values are on 2 registers, and the order of their 4 bytes A B C D (A is the most significant) depends on the device:
+
+| `order` | Registers content | Also called |
+| --- | --- | --- |
+| `ModbusOrderABCD` (default) | AB, CD | high word first, big endian, Modbus standard |
+| `ModbusOrderCDAB` | CD, AB | low word first, word swap |
+| `ModbusOrderBADC` | BA, DC | byte swap |
+| `ModbusOrderDCBA` | DC, BA | little endian |
+
+If a value looks wrong (huge or tiny numbers), try another order. Check the registers map of the device:
+addresses are sometimes given from 1 (subtract 1), or in hexadecimal.
+
+### Several devices on the same bus
+
+Each device on an RTU bus has its own Modbus ID. Select the device with `setServer()` before reading it:
+
+```cpp
+for (uint8_t id = 1; id <= 2; id++) {
+  linker.modbus->setServer(id);
+  float voltage = linker.modbus->getInputRegisterFloat(0x0000); // SDM120 voltage
+}
+```
+
+`examples/OptaLinkerModbusMeters` reads several energy meters and publishes their energy on MQTT.
 Address constants (`ModbusRegisterInput`, `ModbusRegisterIoLength`, `ModbusRegisterIoState`...) are available in your sketch.
 
 ## Example

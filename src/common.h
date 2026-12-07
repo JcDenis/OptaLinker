@@ -70,6 +70,30 @@ enum ModbusType {
 };
 
 /**
+ * Modbus RTU serial frame format (data bits, parity, stop bits).
+ */
+enum ModbusFrame {
+  ModbusFrame8E1 = 0, // default, Modbus standard
+  ModbusFrame8N1,
+  ModbusFrame8O1,
+  ModbusFrame8N2,
+  ModbusFrame8E2,
+  ModbusFrame8O2
+};
+
+/**
+ * Word and byte order of 32 bits values read from other Modbus devices.
+ *
+ * A B C D are the 4 bytes of the value, A is the most significant one.
+ */
+enum ModbusOrder {
+  ModbusOrderABCD = 0, // high word first, big endian (Modbus standard, OptaLinker)
+  ModbusOrderCDAB,     // low word first (word swap)
+  ModbusOrderBADC,     // high word first, bytes swapped in words (byte swap)
+  ModbusOrderDCBA      // low word first, bytes swapped in words (little endian)
+};
+
+/**
  * Network connection type.
  */
 enum NetworkType {
@@ -195,7 +219,7 @@ constexpr uint16_t ModbusRegisterFirmware        = 10020; // 10074 to 10079 empt
 constexpr uint16_t ModbusRegisterDevice          = 10080; // 10183 to 10189 empty
 constexpr uint16_t ModbusRegisterNetwork         = 10190; // 10308 to 10309 empty
 constexpr uint16_t ModbusRegisterRs485           = 10310; // 10315 to 10319 empty
-constexpr uint16_t ModbusRegisterModbus          = 10320; // 10326 to 10329 empty
+constexpr uint16_t ModbusRegisterModbus          = 10320; // 10327 to 10329 empty
 constexpr uint16_t ModbusRegisterMqtt            = 10330; // 10487 to 10489 empty
 constexpr uint16_t ModbusRegisterExpansion       = 10490; // 10543, 10544, 10598, 10599, 10653, 10654, 10708, 10709, 10763, 10764, 10818, 10819 empty
 constexpr uint16_t ModbusRegisterInput           = 10820; // 6 expansions * 16 inputs * 20 = 1920 registers, last offset of each input is empty
@@ -259,7 +283,8 @@ constexpr uint16_t ModbusRegisterRs485EndChar  = 4; // T1, value 0~255
 constexpr uint16_t ModbusRegisterModbusType = 0; // T1, see ModbusType
 constexpr uint16_t ModbusRegisterModbusIp   = 1; // T5
 constexpr uint16_t ModbusRegisterModbusPort = 5; // T1
-// next 6
+constexpr uint16_t ModbusRegisterModbusFrame = 6; // T1, see ModbusFrame
+// next 7
 
 // Offset starting at address ModbusRegisterMqtt
 constexpr uint16_t ModbusRegisterMqttIp       = 0;   // T5
@@ -377,6 +402,7 @@ constexpr char LabelConfigSetMqttPassword[]    = "Set MQTT password: ";
 constexpr char LabelConfigSetMqttBase[]        = "Set MQTT base topic: ";
 constexpr char LabelConfigSetMqttInterval[]    = "Set MQTT interval: ";
 constexpr char LabelConfigSetModbusType[]      = "Set Modbus mode: ";
+constexpr char LabelConfigSetModbusFrame[]     = "Set Modbus RTU frame format: ";
 constexpr char LabelConfigSetModbusIp[]        = "Set distant Modbus TCP server IP: ";
 constexpr char LabelConfigSetModbusPort[]      = "Set distant Modbus TCP server port: ";
 constexpr char LabelConfigSetUpdateUrl[]       = "Set OTA update URL: ";
@@ -439,6 +465,7 @@ constexpr char LabelModbusWifiServer[]        = "Creating Modbus Wifi server";
 constexpr char LabelModbusBeginFail[]         = "Failed to start Modbus";
 constexpr char LabelModbusRegisterParse[]     = "Parsing Modbus HoldingRegisters";
 constexpr char LabelModbusRegisterMissmatch[] = "Modbus HoldingRegisters password missmatch";
+constexpr char LabelModbusRegisterLocked[]    = "Modbus configuration locked for 1 minute after 3 wrong passwords";
 constexpr char LabelModbusOtaRequest[]     = "OTA update requested, new configuration will be applied on next boot";
 constexpr char LabelModbusClientConnect[]     = "Modbus client connected for request";
 constexpr char LabelModbusClientKick[]        = "Modbus server kicks client";

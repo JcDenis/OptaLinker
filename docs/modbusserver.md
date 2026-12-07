@@ -8,7 +8,7 @@ This document describe addresses of Modbus Server and how it works.
 
 ## Settings
 
-* `modbusType` = 1: Modbus RTU server on RS485 (frame format 8E1, speed `rs485Baudrate`), server ID is the device ID.
+* `modbusType` = 1: Modbus RTU server on RS485 (frame format `modbusFrame`, 8E1 by default, speed `rs485Baudrate`), server ID is the device ID.
   RS485 must be disabled (`rs485Type` = 0). Not available on Opta Lite.
 * `modbusType` = 2: Modbus TCP server on Ethernet or WiFi, port `modbusPort` (default 502).
 
@@ -105,6 +105,10 @@ In order to save new configuration after updating Modbus Holding Registers,
 set Device Password in 10024 then set 10023 to 1. 
 Modbus server update its configuration and reboot.
 
+The password registers (10024 ~ 10073) are cleared as soon as they are checked, right or wrong password,
+so the password can not be read back from the registers.
+After 3 wrong passwords in a row, configuration validation is refused for 1 minute (message in the monitor).
+
 If 10074 contains a version higher than the device version, an OTA update is requested: 
 the device stores the new configuration but does not reboot, the OTA update reboots it (see [OTA](ota.md)).
 
@@ -156,11 +160,12 @@ RS485 Type can be:
 
 ### Modbus
 
-Length: 6
+Length: 7
 
 * 10320 ~ 10320 : T1 : CH : Modbus Type.
 * 10321 ~ 10324 : T5 : CH : Modbus distant TCP Server IPv4.
 * 10325 ~ 10325 : T1 : CH : Modbus TCP port.
+* 10326 ~ 10326 : T1 : CH : Modbus RTU frame format. (0 = 8E1, 1 = 8N1, 2 = 8O1, 3 = 8N2, 4 = 8E2, 5 = 8O2)
 
 Modbus Type can be:
 * 0 : Disable.

@@ -76,6 +76,7 @@ See [MQTT](mqtt.md).
 | `modbusType` | 0 | 0 ~ 4 | 0 = disabled, 1 = RTU server, 2 = TCP server, 3 = RTU client, 4 = TCP client |
 | `modbusIp` | 0.0.0.0 | IPv4 | TCP client mode: IP of the Modbus TCP server to reach |
 | `modbusPort` | 502 | 1 ~ 65535 | TCP server port (server mode), or port of the server to reach (client mode) |
+| `modbusFrame` | 0 | 0 ~ 5 | RTU frame format: 0 = 8E1, 1 = 8N1, 2 = 8O1, 3 = 8N2, 4 = 8E2, 5 = 8O2 (8 data bits, parity, stop bits) |
 
 Modbus RTU uses the RS485 port: RS485 must be disabled (`rs485Type` = 0) to use Modbus RTU.
 See [Modbus server](modbusserver.md) and [Modbus client](modbusclient.md).

@@ -105,6 +105,9 @@
 // Unit: 0~65535. Defaut: 502. Action: The modbus TCP server port
 #define OPTALINKER_MODBUS_PORT 502
 
+// Units: 0~5. Default: 0. Action: Modbus RTU frame format: 0=8E1, 1=8N1, 2=8O1, 3=8N2, 4=8E2, 5=8O2
+#define OPTALINKER_MODBUS_FRAME 0
+
 // Unit: Millisecond. Default: 50. Action: modbus server poll loop delay
 #define OPTALINKER_MODBUS_POLL 50
 

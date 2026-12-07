@@ -8,6 +8,12 @@ OptaLinker 1.4.4 - dev
 * RS485: end of message character setting `rs485EndChar` (web page, JSON, Modbus register 10314), default 0 = `\n` or `\r` as before
 * RS485: sender adds the end of message character when missing (receiver no longer waits 1 second for messages without end of line)
 * RS485: receiver no longer waits 50 ms after each character, and stops 1 second after the last character instead of 1 second after the first one
+* Modbus RTU: frame format setting `modbusFrame` (8E1 default, 8N1, 8O1, 8N2, 8E2, 8O2) for server and client, web page, JSON, register 10326
+* Modbus client: read standard values of other devices: signed 16 bits, signed and unsigned 32 bits, 32 bits float, with word and byte order
+* Modbus client: new example `OptaLinkerModbusMeters`, read several energy meters on the RS485 bus
+* Modbus server: configuration password registers cleared as soon as they are checked, configuration locked 1 minute after 3 wrong passwords
+* Modbus: fix buffer overflow when reading a string with a wrong length from registers
+* Modbus TCP client: fix double unfreeze on WiFi read error
 * Web: fix "Serial RS485 to MQTT" saved from the RS485 type buttons instead of its own buttons
 
 OptaLinker 1.4.3 - 2026.12.07

@@ -48,6 +48,7 @@ private:
   uint8_t _modbusType = 0;
   IPAddress _modbusIp = { 0, 0, 0, 0};
   uint16_t _modbusPort = 502;
+  uint8_t _modbusFrame = 0;
 
   IPAddress _networkIp = { 192, 168, 1, 231 };
   IPAddress _networkGateway= { 192, 168, 1, 1 };
@@ -248,6 +249,10 @@ public:
 	  if (!doc["modbusPort"].isNull()) {
 	    setModbusPort(doc["modbusPort"].as<int>());
 	  }
+	  // Optional (added in 1.4.4): configurations saved before keep default value
+	  if (!doc["modbusFrame"].isNull()) {
+	    setModbusFrame(doc["modbusFrame"].as<int>());
+	  }
 	  if (!doc["modbusIp"].isNull() && !doc["modbusIp"][3].isNull()) {
 	    IPAddress modbusIp(doc["modbusIp"][0].as<int>(), doc["modbusIp"][1].as<int>(), doc["modbusIp"][2].as<int>(), doc["modbusIp"][3].as<int>()); 
 	    setModbusIp(modbusIp);
@@ -336,6 +341,7 @@ public:
 	  doc["rs485EndChar"] = getRs485EndChar();
 	  doc["modbusType"] = getModbusType();
 	  doc["modbusPort"] = getModbusPort();
+	  doc["modbusFrame"] = getModbusFrame();
 	  doc["networkDhcp"] = getNetworkDhcp();
 	  doc["networkWifi"] = getNetworkWifi();
 	  doc["networkSsid"] = getNetworkSsid();
@@ -382,6 +388,7 @@ public:
 	  setModbusType(OPTALINKER_MODBUS_TYPE);
 	  setModbusIp(stringToIp(OPTALINKER_MODBUS_IP));
 	  setModbusPort(OPTALINKER_MODBUS_PORT);
+	  setModbusFrame(OPTALINKER_MODBUS_FRAME);
 
 	  setNetworkIp(stringToIp(OPTALINKER_NETWORK_IP));
 	  setNetworkGateway(stringToIp(OPTALINKER_NETWORK_GATEWAY));
@@ -753,6 +760,21 @@ public:
 		if (value > 0 && value < 65536 && value != _modbusPort) {
 		  monitor.setMessage(LabelConfigSetModbusPort + String(value), MonitorSuccess);
 		  _modbusPort = value;
+		}
+	}
+
+	/**
+	 * Modbus RTU frame format, see ModbusFrame.
+	 */
+	uint8_t getModbusFrame() const {
+
+	  return _modbusFrame;
+	}
+
+	void setModbusFrame(int value) {
+		if (value >= ModbusFrame8E1 && value <= ModbusFrame8O2 && value != _modbusFrame) {
+		  monitor.setMessage(LabelConfigSetModbusFrame + String(value), MonitorSuccess);
+		  _modbusFrame = value;
 		}
 	}
 
