@@ -2,8 +2,8 @@
 
 Build an Arduino Opta sketch and create its OTA file (`.ota`) in one step.
 
-It replaces the manual steps "Export compiled binary" in Arduino IDE + `lzss.py` + `bin2ota.py`
-(no more `lzss.dll` nor `crccheck` needed).
+It replaces the manual steps "Export compiled binary" in Arduino IDE + the former `lzss.py` + `bin2ota.py` scripts
+(removed from `extra/` in 1.4.3, no more `lzss.dll` nor `crccheck` needed).
 
 ## Download
 
@@ -41,7 +41,7 @@ You can also run the Python script `optalinker_ota.py` directly (Python 3.8+, no
 3. It compresses the binary (LZSS) and adds the OTA header (Opta magic number, length, CRC32),
    then writes the version file next to it (`MySketch.json` for `MySketch.ota`) with the firmware version
    (OptaLinker version of the library, `10401` for 1.4.1) and the SHA-256 fingerprint of the `.ota` file, read by OptaLinker.
-   Output is byte identical to `lzss.py` + `bin2ota.py OPTA`.
+   Output is byte identical to the former `lzss.py` + `bin2ota.py OPTA` scripts.
    The compressed data is decompressed and compared to the binary before writing the `.ota` file.
 
 4. At the end, it tells if newer versions of the Opta core or of the libraries are available (or installed in Arduino IDE)

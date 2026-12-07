@@ -58,8 +58,13 @@ Device:
 | `<base><id>/device/ip` | Device IP address |
 | `<base><id>/device/revision` | OptaLinker version as a number: 1.4.1 is `10401` |
 | `<base><id>/device/ota` | OTA state (see [OTA](ota.md#states)) |
+| `<base><id>/device/status` | `online` on connection, `offline` published by the broker when the device disappears (MQTT last will) |
 | `<base><id>/watchdog` | Device uptime in ms, every minute |
 | `<base><id>/rs485` | Received RS485 message, if `rs485ToMqtt` is enabled (see [RS485](rs485.md)) |
+
+`device/status` is retained and sent with QoS 1: `online` is published at each connection, and the broker
+publishes `offline` itself when the connection is lost without a clean disconnection (power cut, network cut, crash),
+after the keep alive delay (10 seconds by default, up to 1.5 times this delay).
 
 Device information is published on connection. Device information and all inputs and outputs are published:
 

@@ -19,17 +19,12 @@ installing arduino-cli, the board core and the libraries by itself:
 optalinker-ota MySketch -o C:\www\firmware
 ```
 
-### With Arduino IDE and the python scripts
+### From a binary exported by Arduino IDE
 
 1. Arduino IDE: _Sketch > Export compiled binary_ (board settings as in [Getting started](getting-started.md#arduino-ide)).
-2. Compress and convert the `.bin` file with the scripts of `extra/unix` or `extra/windows`:
+2. Convert the `.bin` file with the OTA tool: `optalinker-ota --bin MySketch.ino.bin`.
 
-```
-python lzss.py --encode MySketch.ino.bin MySketch.lzss
-python bin2ota.py OPTA MySketch.lzss MySketch.ota
-```
-
-The OTA tool can also convert an exported binary: `optalinker-ota --bin MySketch.ino.bin`.
+The former `lzss.py` and `bin2ota.py` scripts (with `lzss.dll`) are no longer needed: the OTA tool gives the same `.ota` file.
 
 `extra/ota` contains `.ota` files of the OptaLinker examples, to test OTA update.
 

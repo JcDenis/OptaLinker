@@ -1,0 +1,90 @@
+name: Build
+# Compile all examples on each push and pull request, with the Opta core and library versions of the repository.
+on:
+  push:
+    branches: [master]
+    paths-ignore: ['**.md', 'docs/**', 'extra/ota/**']
+  pull_request:
+    paths-ignore: ['**.md', 'docs/**', 'extra/ota/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FQBN: 'arduino:mbed_opta:opta:split=100_0,target_core=cm7,security=none'
+
+jobs:
+  examples:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Read versions
+        id: versions
+        shell: bash
+        run: |
+          echo "core=$(sed -n 's/^CORE_VERSION = "\(.*\)"/\1/p' extra/tools/optalinker_ota.py)" >> "$GITHUB_OUTPUT"
+          echo "key=$(grep '^depends=' library.properties | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache board core and libraries
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.arduino15
+            ~/Arduino/libraries
+          key: arduino-opta-${{ steps.versions.outputs.core }}-${{ steps.versions.outputs.key }}
+
+      - name: Setup arduino-cli
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Install board core and libraries
+        shell: bash
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install "arduino:mbed_opta@${{ steps.versions.outputs.core }}"
+          arduino-cli lib update-index
+          grep '^depends=' library.properties | cut -d= -f2- | sed -E 's/ *\(=([^)]*)\)/@\1/g' | tr ',' '\n' \
+            | while read -r lib; do [ -n "$lib" ] && arduino-cli lib install "$lib"; done
+          arduino-cli lib list
+
+      - name: Compile examples
+        shell: bash
+        run: |
+          failed=""
+          for dir in examples/*/; do
+            name=$(basename "$dir")
+            echo "::group::$name"
+            if arduino-cli compile -b "$FQBN" --library . --warnings default "$dir"; then
+              echo "$name: OK" >> "$GITHUB_STEP_SUMMARY"
+            else
+              failed="$failed $name"
+              echo "$name: FAILED" >> "$GITHUB_STEP_SUMMARY"
+            fi
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then
+            echo "::error::Compilation failed:$failed"
+            exit 1
+          fi
+
+  ota-tool:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.9'
+
+      - name: Check OTA tool
+        run: |
+          python -m py_compile extra/tools/optalinker_ota.py extra/tools/arduino_deps.py
+          python extra/tools/optalinker_ota.py --version

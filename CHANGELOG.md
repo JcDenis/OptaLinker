@@ -5,6 +5,9 @@ TODO
 
 OptaLinker 1.4.3 - dev
 ======================
+* MQTT presence: `device/status` topic, `online` on connection, `offline` published by the broker as last will
+* Compile all examples on each push and pull request (GitHub Actions)
+* Remove former `lzss.py` and `bin2ota.py` scripts of `extra/unix` and `extra/windows`, replaced by the OTA tool
 * Update libraries ArduinoHttpClient 0.6.2 and MQTT 2.6.0
 * Add weekly workflow checking newer versions of Arduino libraries and Opta core (pull request with build check of all examples)
 * OTA tool Windows executables delivered in a zip (one folder, no self-extracting single file, bootloader built from source, version information) to avoid antivirus false positives

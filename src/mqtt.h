@@ -171,6 +171,9 @@ private:
     monitor.setMessage(LabelMqttBrokerSuccess, MonitorSuccess);
     _isConnected = 1;
 
+    // Presence: replaces retained "offline" of last will
+    _genericClient.publish((_baseTopic + "device/status").c_str(), "online", true, 1);
+
     // subscribe to OTA update firmware version
     _genericClient.subscribe(config.getMqttBase() + "distant/ota/version");
     monitor.setMessage(LabelMqttSubscribe + config.getMqttBase() + "distant/ota/version", MonitorInfo);
@@ -360,6 +363,8 @@ public:
       _genericClient.begin(config.getMqttIp().toString().c_str(), config.getMqttPort(), _wifiClient);
     }
     _genericClient.onMessage(staticReceiveMessage);
+    // Last will: broker publishes "offline" (retained) if device disappears without disconnecting
+    _genericClient.setWill((_baseTopic + "device/status").c_str(), "offline", true, 1);
     board.unsetFreeze();
 
     connect();

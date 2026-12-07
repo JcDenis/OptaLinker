@@ -5,6 +5,7 @@ Arduino Findernet Opta All In One Industrial IoT gateway
 [![Release](https://img.shields.io/github/v/release/JcDenis/OptaLinker?color=lightblue)](https://github.com/JcDenis/OptaLinker/releases)
 [![Issues](https://img.shields.io/github/issues/JcDenis/OptaLinker)](https://github.com/JcDenis/OptaLinker/issues)
 [![Requests](https://img.shields.io/github/issues-pr/JcDenis/OptaLinker)](https://github.com/JcDenis/OptaLinker/pulls)
+[![Build](https://github.com/JcDenis/OptaLinker/actions/workflows/build.yml/badge.svg)](https://github.com/JcDenis/OptaLinker/actions/workflows/build.yml)
 [![License](https://img.shields.io/github/license/JcDenis/OptaLinker?color=white)](https://github.com/JcDenis/OptaLinker/blob/master/LICENSE)
 
 
