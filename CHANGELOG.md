@@ -15,6 +15,7 @@ OptaLinker 1.4.4 - dev
 * Modbus: fix buffer overflow when reading a string with a wrong length from registers
 * Modbus TCP client: fix double unfreeze on WiFi read error
 * Web: fix "Serial RS485 to MQTT" saved from the RS485 type buttons instead of its own buttons
+* MQTT: fix changed io published twice (io update time equal to last publish time), OptaEquipments counted each cycle twice
 
 OptaLinker 1.4.3 - 2026.12.07
 ======================
