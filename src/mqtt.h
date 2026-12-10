@@ -72,6 +72,11 @@ private:
   uint32_t _lastPublish = 0;
 
   /**
+   * Last published update time of each io (16 inputs then 8 outputs by expansion).
+   */
+  uint32_t _published[OPTA_CONTROLLER_MAX_EXPANSION_NUM + 1][24] = {};
+
+  /**
    * Last statictics topics update time.
    */
   uint32_t _lastStatistic = 0;
@@ -304,14 +309,20 @@ private:
   /**
    * Publish to MQTT io topics.
    *
-   * @param   ios     An io instance
-   * @param   force   Force publish even if value did not changed
+   * An io update time is the loop start time, so an io changed in the loop of the previous publish
+   * has the same time as this publish: the last published update time prevents to publish it twice.
+   *
+   * @param   ios         An io instance
+   * @param   published   The last published update time of this io
+   * @param   force       Force publish even if value did not changed
    */
-  void publishIo(String topic, IoStruct ios, uint8_t force = false) {
+  void publishIo(String topic, IoStruct ios, uint32_t &published, uint8_t force = false) {
     if (ios.exists) {
       String idTopic = String(ios.uid);
 
-      if (force || ios.update >= _lastPublish) {
+      if (force || (ios.update >= _lastPublish && ios.update != published)) {
+        published = ios.update;
+
         // Always publish state
         publishMessage(topic + "state/" + idTopic, String(ios.state));
         publishMessage(topic + "voltage/" + idTopic, String(ios.voltage));
@@ -389,10 +400,10 @@ public:
         for (uint8_t e = 0; e < io.getExpansionsNum(); e++) {
           if (expansion[e].exists) {
             for (uint8_t i = 0; i < 16; i++) {
-              publishIo(_baseTopic + "input/", expansion[e].input[i]);
+              publishIo(_baseTopic + "input/", expansion[e].input[i], _published[e][i]);
             }
             for (uint8_t i = 0; i < 8; i++) {
-              publishIo(_baseTopic + "output/", expansion[e].output[i]);
+              publishIo(_baseTopic + "output/", expansion[e].output[i], _published[e][16 + i]);
             }
           }
         }
@@ -519,7 +530,7 @@ public:
 
       ExpansionStruct *expansion = io.getExpansions();
       if (expansion[e].exists) {
-        publishIo(_baseTopic + "input/", expansion[e].input[i], true);
+        publishIo(_baseTopic + "input/", expansion[e].input[i], _published[e][i], true);
       }
   }
 
@@ -534,7 +545,7 @@ public:
 
       ExpansionStruct *expansion = io.getExpansions();
       if (expansion[e].exists) {
-        publishIo(_baseTopic + "output/", expansion[e].output[i], true);
+        publishIo(_baseTopic + "output/", expansion[e].output[i], _published[e][16 + i], true);
       }
   }
 
@@ -549,10 +560,10 @@ public:
       for (uint8_t e = 0; e < io.getExpansionsNum(); e++) {
         if (expansion[e].exists) {
           for (uint8_t i = 0; i < 16; i++) {
-            publishIo(_baseTopic + "input/", expansion[e].input[i], true);
+            publishIo(_baseTopic + "input/", expansion[e].input[i], _published[e][i], true);
           }
           for (uint8_t o = 0; o < 8; o++) {
-            publishIo(_baseTopic + "output/", expansion[e].output[o], true);
+            publishIo(_baseTopic + "output/", expansion[e].output[o], _published[e][16 + o], true);
           }
         }
       }
