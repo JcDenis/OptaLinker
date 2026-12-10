@@ -3,7 +3,7 @@ TODO
 * Add io values stack (when offline)
 * Add full MQTT OTA update (missing binary)
 
-OptaLinker 1.4.4 - dev
+OptaLinker 1.4.4 - 2026.12.10
 ======================
 * RS485: end of message character setting `rs485EndChar` (web page, JSON, Modbus register 10314), default 0 = `\n` or `\r` as before
 * RS485: sender adds the end of message character when missing (receiver no longer waits 1 second for messages without end of line)
