@@ -33,7 +33,7 @@ jobs:
           echo "key=$(grep '^depends=' library.properties | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
       - name: Cache board core and libraries
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.arduino15
