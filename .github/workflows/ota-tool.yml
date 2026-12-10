@@ -61,7 +61,7 @@ jobs:
 
       # GitHub always zips artifacts: upload the folder (the artifact zip contains OptaLinkerOta folder)
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: optalinker-ota-windows
           path: dist/OptaLinkerOta/
