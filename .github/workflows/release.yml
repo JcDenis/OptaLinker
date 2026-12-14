@@ -15,7 +15,7 @@ jobs:
       exists: ${{ steps.repository.outputs.release-exists }}
     steps:
       - name: Checkout repository master branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Check repository releases
         id: repository
@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository master branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Get repository name
         id: repository
