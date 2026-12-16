@@ -424,6 +424,7 @@ constexpr char LabelNetworkSetup[]              = "Configuring network";
 constexpr char LabelNetworkTimeout[]            = "Set network connection timeout to: ";
 constexpr char LabelNetworkPoll[]               = "Set network poll delay to: ";
 constexpr char LabelNetworkMode[]               = "Set network mode as: ";
+constexpr char LabelNetworkHostname[]           = "Network host name: ";
 constexpr char LabelNetworkFail[]               = "Communication with network module failed";
 constexpr char LabelNetworkDhcpIp[]             = "DHCP attributed IP is: ";
 constexpr char LabelNetworkStaticIp[]           = "Using static IP: ";

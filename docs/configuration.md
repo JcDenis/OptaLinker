@@ -44,6 +44,10 @@ JSON name is the name used by the web interface (`GET /config`, `POST /form`) an
 
 IP addresses are JSON arrays of 4 numbers, for example `"networkIp": [192, 168, 1, 231]`.
 
+The board names itself `OPTA-` followed by the last 3 bytes of its factory MAC address, for example `OPTA-4F2A1C`
+(not a setting: unique for each board, it does not change with the configuration). In DHCP mode this host name is sent
+to the DHCP server, which can register it in the DNS. It is shown at startup on the serial monitor and in web `GET /data` (`hostname`).
+
 Network modes:
 
 * **Ethernet** (`networkWifi` = 0): WiFi is disabled. Ethernet cable can be plugged after boot.

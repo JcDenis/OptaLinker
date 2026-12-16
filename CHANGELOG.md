@@ -5,6 +5,7 @@ TODO
 
 OptaLinker 1.4.5 - unreleased
 ======================
+* Network: host name `OPTA-<end of MAC address>` (for example OPTA-4F2A1C), sent to the DHCP server, shown on serial monitor and web `GET /data`
 * OTA: resume an interrupted http download from the last received byte (HTTP Range request) instead of rebooting, up to 30 connections; a connection without data for 15s is closed and resumed
 
 OptaLinker 1.4.4 - 2026.12.10
