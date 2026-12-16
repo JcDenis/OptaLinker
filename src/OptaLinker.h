@@ -13,6 +13,7 @@
 #include <Arduino.h>
 #include <mbed.h>
 #include <Arduino_Portenta_OTA.h>
+#include <ArduinoHttpClient.h>
 #include "mbedtls/sha256.h"
 
 #ifdef CORE_CM7
@@ -491,6 +492,175 @@ private:
   }
 
   /**
+   * OTA http download: max connections for one download (first one and resumes).
+   */
+  static constexpr uint8_t OtaHttpAttempts = 30;
+
+  /**
+   * OTA http download: give up after this number of connections in a row without new data.
+   */
+  static constexpr uint8_t OtaHttpIdleAttempts = 5;
+
+  /**
+   * OTA http download: a connection without data for this time (ms) is closed and resumed.
+   * Must stay well below the 60s stall reboot of the main loop.
+   */
+  static constexpr uint32_t OtaHttpStallTimeout = 15000;
+
+  /**
+   * Check if the whole OTA file is downloaded.
+   *
+   * Total size comes from the OTA file header (see otaDownloadChunk()).
+   */
+  bool otaComplete() {
+
+    return _otaTotal > 8 && _otaBytes >= _otaTotal;
+  }
+
+  /**
+   * Restart OTA download from the beginning (empty file, counters and fingerprint).
+   */
+  void otaRestartFile() {
+    if (_otaFile) {
+      fclose(_otaFile);
+    }
+    _otaFile = fopen("/fs/UPDATE.BIN.LZSS", "wb");
+    _otaBytes = _otaTotal = 0;
+    mbedtls_sha256_free(&_otaShaContext);
+    mbedtls_sha256_init(&_otaShaContext);
+    mbedtls_sha256_starts_ret(&_otaShaContext, 0);
+  }
+
+  /**
+   * Parse an http URL "http://host[:port]/path".
+   *
+   * @return  True if the URL is a valid http URL
+   */
+  static bool otaParseHttpUrl(const String &url, String &host, uint16_t &port, String &path) {
+    if (!url.startsWith("http://")) {
+
+      return false;
+    }
+    String rest = url.substring(7);
+    int slash = rest.indexOf('/');
+    String hostPort = slash < 0 ? rest : rest.substring(0, slash);
+    path = slash < 0 ? String("/") : rest.substring(slash);
+    port = 80;
+    int colon = hostPort.indexOf(':');
+    if (colon >= 0) {
+      port = (uint16_t)hostPort.substring(colon + 1).toInt();
+      hostPort = hostPort.substring(0, colon);
+    }
+    host = hostPort;
+
+    return host.length() > 0 && port > 0;
+  }
+
+  /**
+   * Download OTA file over http, resuming an interrupted download.
+   *
+   * Some networks (proxy, firewall) cut or freeze long downloads of slow clients.
+   * Instead of waiting forever on a blocking socket (then rebooting), the connection is read
+   * without blocking: a connection without data for OtaHttpStallTimeout is closed, and the download
+   * goes on from the last received byte with a "Range" request. A server that does not support
+   * ranges sends the whole file again (status 200): the download restarts from the beginning.
+   *
+   * Must be called from OTA thread, with web server stopped, _otaFile opened and fingerprint started.
+   *
+   * @param   url  The firmware update URL (http only)
+   *
+   * @return  The number of bytes downloaded, 0 or negative on error
+   */
+  int otaHttpDownload(const String &url) {
+    String host, path;
+    uint16_t port = 80;
+    if (!otaParseHttpUrl(url, host, port, path)) {
+
+      return -1;
+    }
+
+    EthernetClient ethernetClient;
+    WiFiClient wifiClient;
+    Client *client = network->isEthernet() ? static_cast<Client*>(&ethernetClient) : static_cast<Client*>(&wifiClient);
+
+    uint8_t idle = 0;
+    for (uint8_t attempt = 0; attempt < OtaHttpAttempts && idle < OtaHttpIdleAttempts && !otaComplete(); attempt++) {
+      if (attempt > 0) {
+        monitor->setMessage(LabelUpdateResume + String(_otaBytes), MonitorWarning);
+        // Let the network breathe before a new connection
+        for (uint8_t i = 0; i < 20; i++) {
+          otaFeedWatchdog();
+          delay(100);
+        }
+      }
+
+      // A new connection is an activity for the main loop stall detection
+      _otaProgressTime = millis();
+      otaFeedWatchdog();
+      uint32_t before = _otaBytes;
+
+      HttpClient http(*client, host.c_str(), port);
+      http.setHttpResponseTimeout(OtaHttpStallTimeout);
+      http.beginRequest();
+      if (http.get(path) == HTTP_SUCCESS) {
+        if (_otaBytes > 0) {
+          http.sendHeader("Range", String("bytes=") + String(_otaBytes) + "-");
+        }
+        http.endRequest();
+
+        int status = http.responseStatusCode();
+        _otaProgressTime = millis();
+        if (status == 200 && _otaBytes > 0) {
+          // Server ignores range: whole file again
+          monitor->setMessage(LabelUpdateRestart, MonitorWarning);
+          otaRestartFile();
+        }
+
+        if ((status == 200 || status == 206) && _otaFile && http.skipResponseHeaders() == HTTP_SUCCESS) {
+          uint8_t buffer[512];
+          uint8_t chunked = http.isResponseChunked();
+          uint32_t lastData = millis();
+          while (!otaComplete() && !http.endOfBodyReached() && millis() - lastData < OtaHttpStallTimeout) {
+            int length = 0;
+            if (chunked) {
+              // Chunked body must be read byte by byte (chunk sizes are removed by read())
+              while (length < (int)sizeof(buffer) && http.available()) {
+                int c = http.read();
+                if (c < 0) {
+                  break;
+                }
+                buffer[length++] = (uint8_t)c;
+              }
+            } else if (http.available() > 0) {
+              length = http.read(buffer, sizeof(buffer));
+            }
+
+            if (length > 0) {
+              otaDownloadChunk((const char *)buffer, (uint32_t)length);
+              lastData = millis();
+            } else if (!http.connected()) {
+              // Connection closed by server or network
+              break;
+            } else {
+              otaFeedWatchdog();
+              delay(5);
+            }
+          }
+        } else if (status == 416 && otaComplete()) {
+          // Range after the end: file already complete
+        } else if (status != 200 && status != 206) {
+          monitor->setMessage(LabelUpdateHttpStatus + String(status), MonitorWarning);
+        }
+      }
+      http.stop();
+
+      idle = _otaBytes > before ? 0 : idle + 1;
+    }
+
+    return otaComplete() ? (int)_otaBytes : -2;
+  }
+
+  /**
    * Execute OTA updater process in a dedicated thread.
    * 
    * Download and uncompress large OTA file take lots of time.
@@ -599,9 +769,16 @@ private:
                   ota_download = -1;
                 } else {
                   ol._otaDownloading = 1;
-                  ota_download = otaSocket->download(otaUrl.c_str(), ssl, mbed::callback(otaDownloadChunk));
+                  if (ssl) {
+                    ota_download = otaSocket->download(otaUrl.c_str(), ssl, mbed::callback(otaDownloadChunk));
+                  } else {
+                    // http: resume interrupted downloads instead of rebooting
+                    ota_download = ol.otaHttpDownload(otaUrl);
+                  }
                   ol._otaDownloading = 0;
-                  fclose(ol._otaFile);
+                  if (ol._otaFile) {
+                    fclose(ol._otaFile);
+                  }
                   ol._otaFile = nullptr;
                   ol.otaReport();
                 }

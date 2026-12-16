@@ -75,7 +75,13 @@ The update runs in background and may take up to 10 minutes: the device keeps wo
 which is stopped during the download. The firmware is downloaded, decompressed, written for the bootloader,
 then the device reboots on the new firmware.
 
-If the download stalls for more than 60 seconds, the device reboots.
+With an `http://` URL, an interrupted download is resumed: when no data comes for 15 seconds (or the connection is closed),
+the device opens a new connection and asks only the missing part of the file (HTTP `Range` request).
+This helps on networks (proxy, firewall) that cut or freeze long downloads. A server that does not support ranges
+sends the whole file again: the download restarts from the beginning. The device gives up after 30 connections,
+or 5 connections in a row without new data, and tries again at the next check.
+
+With an `https://` URL the download is not resumed. In all cases, if the download stalls for more than 60 seconds, the device reboots.
 
 ## States
 

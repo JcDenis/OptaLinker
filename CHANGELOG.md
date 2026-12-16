@@ -3,6 +3,10 @@ TODO
 * Add io values stack (when offline)
 * Add full MQTT OTA update (missing binary)
 
+OptaLinker 1.4.5 - unreleased
+======================
+* OTA: resume an interrupted http download from the last received byte (HTTP Range request) instead of rebooting, up to 30 connections; a connection without data for 15s is closed and resumed
+
 OptaLinker 1.4.4 - 2026.12.10
 ======================
 * RS485: end of message character setting `rs485EndChar` (web page, JSON, Modbus register 10314), default 0 = `\n` or `\r` as before
