@@ -93,6 +93,7 @@ private:
 	  monitor.setMessage(LabelNetworkEthernet, MonitorAction);
 
 	  int ret = 0;
+	  setHostname(Ethernet);
 	  board.setFreeze();
 	  if (config.getNetworkDhcp()) {
 	    ret = Ethernet.begin(nullptr, getTimeout(), 4000);
@@ -140,6 +141,7 @@ private:
 	    WiFi.config(config.getNetworkIp(), config.getNetworkDns(), config.getNetworkGateway(), config.getNetworkSubnet());
 	  }
 
+	  setHostname(WiFi);
 	  board.setFreeze();
 	  WiFi.setTimeout(getTimeout());
 	  int ret = WiFi.begin(ssid, pass);
@@ -407,6 +409,40 @@ public:
 	IPAddress getLocalIp() {
 
 	  return isEthernet() ? Ethernet.localIP() : WiFi.localIP();
+	}
+
+	/**
+	 * Get network host name.
+	 *
+	 * "OPTA-" followed by the last 3 bytes of the factory MAC address of the board, for example OPTA-4F2A1C.
+	 * Unique for each board, and independent of the configuration (device id can change).
+	 * The first 3 bytes are the same on all boards (manufacturer prefix).
+	 *
+	 * @return 	The host name
+	 */
+	String getHostname() {
+	  char mac[6] = {0};
+	  mbed_mac_address(mac);
+	  char name[16];
+	  snprintf(name, sizeof(name), "OPTA-%02X%02X%02X", (uint8_t)mac[3], (uint8_t)mac[4], (uint8_t)mac[5]);
+
+	  return String(name);
+	}
+
+	/**
+	 * Set network host name on an interface, before connection.
+	 *
+	 * Sent to DHCP server (option 12): a DHCP server that updates DNS makes the board reachable by its name.
+	 *
+	 * @param 	socket 	The network (Ethernet or WiFi)
+	 */
+	void setHostname(MbedSocketClass &socket) {
+	  if (socket.getNetwork() != nullptr) {
+	    static char hostname[16];
+	    getHostname().toCharArray(hostname, sizeof(hostname));
+	    socket.setHostname(hostname);
+	    monitor.setMessage(LabelNetworkHostname + String(hostname), MonitorInfo);
+	  }
 	}
 
 	/**

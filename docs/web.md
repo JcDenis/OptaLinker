@@ -36,6 +36,7 @@ The "reset ALL" checkbox also resets all inputs and outputs counters (see [Input
   "deviceId": 0,
   "version": "1.4.1",
   "name": "Arduino OPTA Wifi -- AFX00002",
+  "hostname": "OPTA-4F2A1C",
   "mqttConnected": 1,
   "time": "10:12:00",
   "gmt": 1,

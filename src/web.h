@@ -319,6 +319,7 @@ private:
     doc["deviceId"] = config.getDeviceId();
     doc["version"] = version.toString();
     doc["name"] = board.getName();
+    doc["hostname"] = network.getHostname();
     doc["mqttConnected"] = mqtt.isConnected();
     doc["time"] = clock.toString();
     doc["gmt"] = config.getTimeOffset();
