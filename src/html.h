@@ -275,7 +275,8 @@ button:disabled {
 .strip .name {
   flex: 1;
   line-height: 1.25;
-  color: var(--text);
+  font-weight: 600;
+  color: var(--warn);
   overflow-wrap: anywhere;
 }
 
