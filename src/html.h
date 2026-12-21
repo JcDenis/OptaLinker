@@ -286,6 +286,24 @@ button:disabled {
   padding-top: 24px;
 }
 
+.save .note {
+  margin: 0;
+}
+
+.save .note p {
+  margin: 0 0 12px;
+}
+
+button.quiet {
+  color: var(--text);
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+button.quiet:hover {
+  background: var(--page);
+}
+
 fieldset {
   display: grid;
   grid-template-columns: 200px 1fr;
@@ -881,7 +899,12 @@ const char web_device_html[] = R"rawliteral(
   </fieldset>
 
   <div class="save">
-    <button type="submit">Save configuration and reboot</button>
+    <button type="submit" id="save">Save configuration and reboot</button>
+    <div class="note bad" id="confirm" role="alert" hidden>
+      <p>The device will reboot and its outputs will switch off. Save this configuration?</p>
+      <button type="button" class="quiet" id="confirmNo">Cancel</button>
+      <button type="button" id="confirmYes">Save and reboot</button>
+    </div>
     <p class="note bad" id="saveError" role="alert" hidden></p>
   </div>
 
@@ -998,11 +1021,27 @@ const char web_device_html[] = R"rawliteral(
   });
   form.addEventListener('input', refresh);
 
-  form.addEventListener('submit', async e => {
+  // First click only asks for a confirmation: saving reboots the device
+  function askConfirm(ask) {
+    $('confirm').hidden = !ask;
+    $('save').hidden = ask;
+  }
+
+  form.addEventListener('submit', e => {
     e.preventDefault();
-    const button = form.querySelector('button');
-    button.disabled = true;
     $('saveError').hidden = true;
+    askConfirm(true);
+    $('confirmNo').focus();
+  });
+  form.addEventListener('input', () => askConfirm(false));
+  $('confirmNo').addEventListener('click', () => {
+    askConfirm(false);
+    $('save').focus();
+  });
+
+  $('confirmYes').addEventListener('click', async () => {
+    askConfirm(false);
+    $('save').disabled = true;
     try {
       const response = await fetch('/form', {
         method: 'POST',
@@ -1020,7 +1059,7 @@ const char web_device_html[] = R"rawliteral(
       $('saveError').textContent = 'Configuration not saved. ' + error.message;
       $('saveError').hidden = false;
     }
-    button.disabled = false;
+    $('save').disabled = false;
   });
 
   getConfig();

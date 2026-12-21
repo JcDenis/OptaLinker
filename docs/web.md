@@ -22,6 +22,7 @@ If the device does not answer (reboot, OTA update download), the page tells it, 
 ![Configuration page](images/web-configuration.png)
 
 Only the settings in use are displayed, for example the static IP is hidden in DHCP mode. Hidden settings keep their value.
+A confirmation is asked before saving, because the reboot switches the outputs off.
 If saving fails, the typed values stay in the form. After saving, the home page opens when the device has rebooted.
 
 The configuration page shows the current configuration (without passwords). Leave a password field empty to keep the current password.
