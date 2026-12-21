@@ -238,6 +238,8 @@ Available web server entrypoints are:
 * `GET /data` : json device information data
 * `GET /io` : json device IO data
 * `GET /device` : HTML device configration page
+* `GET /names` : HTML names of inputs and outputs page
+* `POST /names` : send json names of inputs and outputs to this URL to update them (no reboot)
 * `GET /favicon.ico` : Icon for HTML pages
 * `GET /publish` : Publish to MQTT device and inputs state
 

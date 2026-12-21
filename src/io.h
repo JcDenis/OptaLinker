@@ -106,6 +106,44 @@ private:
   uint32_t _displayedPulse[OPTA_CONTROLLER_MAX_EXPANSION_NUM + 1][16] = {};
 
   /**
+   * Names given to inputs (0 to 15) then outputs (16 to 23) of each expansion, empty if not set.
+   *
+   * Not in IoStruct: names are not used by the board inputs thread.
+   */
+  String _names[OPTA_CONTROLLER_MAX_EXPANSION_NUM + 1][24];
+
+  /**
+   * Maximum length of a name, in bytes (an accented letter is 2 bytes in UTF-8).
+   */
+  static const uint8_t MaxNameLength = 48;
+
+  /**
+   * Remove control characters of a name and limit its length, without cutting an UTF-8 character.
+   *
+   * @param   name  The name
+   *
+   * @return  The clean name
+   */
+  String cleanName(const String &name) {
+    String clean;
+    for (size_t i = 0; i < name.length(); i++) {
+      if ((uint8_t)name[i] >= 0x20 && name[i] != 0x7F) {
+        clean += name[i];
+      }
+    }
+    clean.trim();
+    if (clean.length() > MaxNameLength) {
+      size_t length = MaxNameLength;
+      while (length > 0 && ((uint8_t)clean[length] & 0xC0) == 0x80) {
+        length--;
+      }
+      clean = clean.substring(0, length);
+    }
+
+    return clean;
+  }
+
+  /**
    * Lock of OptaController: expansions are used by library loop and sketch loop, and it is not thread safe.
    *
    * Not the same lock as the io values: an expansion can take a long time to answer, board inputs must not wait for it.
@@ -349,6 +387,7 @@ public:
     initializeIo();
     readFromFile();
     writeToFile();
+    readNamesFromFile();
     displayInputs(true);
 
     // read board inputs in background
@@ -553,9 +592,11 @@ public:
   /**
    * Write expansion stack to JSON document string.
    *
+   * @param   names   Add names of inputs and outputs
+   *
    * @return  The JSON String
    */
-  String writeToJson() {
+  String writeToJson(const bool names = false) {
     JsonDocument doc;
     for(uint8_t e = 0; e < _expansionsNum; e++) {
       if (_expansion[e].exists) {
@@ -565,9 +606,15 @@ public:
         doc[de]["name"] = _expansion[e].name;
         for (uint8_t i = 0; i < getMaxInputNum(); i++) {
           doc[de]["input"][String("i" + String(i))] = writeToJsonIo(copyIo(_expansion[e].input[i]));
+          if (names && _expansion[e].input[i].exists && _names[e][i].length() > 0) {
+            doc[de]["input"][String("i" + String(i))]["name"] = _names[e][i];
+          }
         }
         for (uint8_t i = 0; i < getMaxOutputNum(); i++) {
           doc[de]["output"][String("o" + String(i))] = writeToJsonIo(copyIo(_expansion[e].output[i]));
+          if (names && _expansion[e].output[i].exists && _names[e][16 + i].length() > 0) {
+            doc[de]["output"][String("o" + String(i))]["name"] = _names[e][16 + i];
+          }
         }
       }
     }
@@ -654,6 +701,109 @@ public:
     String str = store.readKey("io");
 
     return readFromJson(str.c_str(), str.length());
+  }
+
+  /**
+   * Get the name given to an input.
+   *
+   * @param   expansion The expansion num
+   * @param   input     The input num
+   *
+   * @return  The name, empty if not set
+   */
+  String getInputName(uint8_t expansion, uint8_t input) {
+
+    return expansion < getMaxExpansionsNum() && input < getMaxInputNum() ? _names[expansion][input] : String("");
+  }
+
+  /**
+   * Get the name given to an output.
+   *
+   * @param   expansion The expansion num
+   * @param   output    The output num
+   *
+   * @return  The name, empty if not set
+   */
+  String getOutputName(uint8_t expansion, uint8_t output) {
+
+    return expansion < getMaxExpansionsNum() && output < getMaxOutputNum() ? _names[expansion][16 + output] : String("");
+  }
+
+  /**
+   * Write names to JSON document string, on form {"I0.0":"Press","O1.3":"Fan"}.
+   *
+   * Names of unplugged expansions are kept.
+   *
+   * @return  The JSON String
+   */
+  String writeNamesToJson() {
+    JsonDocument doc;
+    doc.to<JsonObject>();
+    for (uint8_t e = 0; e < getMaxExpansionsNum(); e++) {
+      for (uint8_t i = 0; i < 24; i++) {
+        if (_names[e][i].length() > 0) {
+          doc[String(i < 16 ? "I" : "O") + e + "." + (i < 16 ? i : i - 16)] = _names[e][i];
+        }
+      }
+    }
+
+    String jsonString;
+    serializeJson(doc, jsonString);
+
+    return jsonString;
+  }
+
+  /**
+   * Read names from a JSON document string, see writeNamesToJson().
+   *
+   * Names that are not in the document do not change, an empty name removes it.
+   *
+   * @param   buffer  The JSON document buffer
+   * @param   length  The JSON document length
+   *
+   * @return  1 on succes, else 0
+   */
+  uint8_t readNamesFromJson(const char *buffer, size_t length) {
+    JsonDocument doc;
+    if (deserializeJson(doc, buffer, length) || !doc.is<JsonObject>()) {
+      monitor.setMessage(LabelIoNamesFail, MonitorWarning);
+
+      return 0;
+    }
+
+    for (uint8_t e = 0; e < getMaxExpansionsNum(); e++) {
+      for (uint8_t i = 0; i < 24; i++) {
+        JsonVariant name = doc[String(i < 16 ? "I" : "O") + e + "." + (i < 16 ? i : i - 16)];
+        if (name.is<const char *>()) {
+          _names[e][i] = cleanName(name.as<String>());
+        }
+      }
+    }
+
+    return 1;
+  }
+
+  /**
+   * Write names to flash memory.
+   *
+   * @return  1 on success, else 0
+   */
+  uint8_t writeNamesToFile() {
+    uint8_t ret = store.writeKey("names", writeNamesToJson().c_str());
+    monitor.setMessage(LabelIoNames, ret ? MonitorSuccess : MonitorFail);
+
+    return ret;
+  }
+
+  /**
+   * Read names from flash memory.
+   *
+   * @return  1 on success or if there are no names, else 0
+   */
+  uint8_t readNamesFromFile() {
+    String str = store.readKey("names");
+
+    return str.length() == 0 ? 1 : readNamesFromJson(str.c_str(), str.length());
   }
 
   /**

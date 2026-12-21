@@ -68,6 +68,8 @@ Optional modules can be disabled before `linker.setup()`: `linker.mqtt->disable(
 | --- | --- |
 | `getInput(expansion, input, field)` | Value of an input, `field` is one of `IoFieldExists`, `IoFieldType`, `IoFieldState`, `IoFieldVoltage`, `IoFieldUpdate`, `IoFieldReset`, `IoFieldPulse`, `IoFieldPartialPulse`, `IoFieldHigh`, `IoFieldPartialHigh`, ... |
 | `getOutput(expansion, output, field)` | Value of an output |
+| `getInputName(expansion, input)` | Name given to an input, empty if not set |
+| `getOutputName(expansion, output)` | Name given to an output, empty if not set |
 | `setOutput(expansion, output, value)` | Switch an output on (1) or off (0) |
 | `resetInput(expansion, input)` / `resetOutput(expansion, output)` | Reset partial counters |
 | `clearIo()` | Reset all counters of all inputs and outputs |

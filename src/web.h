@@ -114,6 +114,10 @@ private:
           if (isAllowed(client, webConnectRequest, webConnectAuthorization, webConnectOrigin, webConnectHost, webConnectContentLength)) {
             if (webConnectRequest.startsWith("POST /form ")) {
               receiveConfig(client, webConnectContentLength);
+            } else if (webConnectRequest.startsWith("POST /names ")) {
+              receiveNames(client, webConnectContentLength);
+            } else if (webConnectRequest.startsWith("GET /names ")) {
+              sendNames(client);
             } else if (webConnectRequest.startsWith("GET /publish ")) {
               receivePublish(client);
             } else if (webConnectRequest.startsWith("GET /config ")) {
@@ -270,6 +274,36 @@ private:
   }
 
   /**
+   * Read the body of a request.
+   *
+   * @param   client          The client
+   * @param   contentLength   The body length
+   * @param   maxLength       The maximum body length
+   * @param   body            The body to fill
+   *
+   * @return  True if the whole body is received
+   */
+  bool readBody(Client *&client, uint32_t contentLength, uint32_t maxLength, String &body) {
+    // Missing or unexpected body length
+    if (contentLength == 0 || contentLength > maxLength) {
+      return false;
+    }
+
+    // Read exactly Content-Length bytes, body can arrive in several network packets
+    body.reserve(contentLength);
+    uint32_t start = millis();
+    while (body.length() < contentLength && client->connected() && (millis() - start) < 5000) {
+      if (client->available()) {
+        body += (char)client->read();
+      } else {
+        delay(1);
+      }
+    }
+
+    return body.length() >= contentLength;
+  }
+
+  /**
    * Send a short refusal message.
    *
    * @param   client    The client
@@ -375,6 +409,22 @@ private:
 
 
   /**
+   * Send names page (names of inputs and outputs).
+   *
+   * @param   client  The client
+   */
+  void sendNames(Client *&client) {
+    client->println("HTTP/1.1 200 OK");
+    client->println("Content-Type: text/html");
+    client->println("Connection: close");
+    client->println();
+    client->println(web_begin_html);
+    client->println(web_names_html);
+    client->println(web_end_html);
+  }
+
+
+  /**
    * Send config JSON contents.
    *
    * @param   client  The client
@@ -398,7 +448,7 @@ private:
     client->println("Content-Type: application/json");
     client->println("Connection: close");
     client->println();
-    client->println(io.writeToJson());
+    client->println(io.writeToJson(true));
   }
 
 
@@ -422,7 +472,7 @@ private:
 
     // io
     JsonDocument exp;
-    String stringExp = io.writeToJson();
+    String stringExp = io.writeToJson(true);
     DeserializationError error = deserializeJson(exp, stringExp.c_str(), stringExp.length());
     if (!error) {
       doc["expansion"] = exp;
@@ -455,23 +505,8 @@ private:
     String oldMqttPassword = config.getMqttPassword();
 
     board.setFreeze();
-    if (contentLength == 0 || contentLength > 4096) {
-      // Missing or unexpected body length
+    if (!readBody(client, contentLength, 4096, jsonString)) {
       isValid = false;
-    } else {
-      // Read exactly Content-Length bytes, body can arrive in several network packets
-      jsonString.reserve(contentLength);
-      uint32_t start = millis();
-      while (jsonString.length() < contentLength && client->connected() && (millis() - start) < 5000) {
-        if (client->available()) {
-          jsonString += (char)client->read();
-        } else {
-          delay(1);
-        }
-      }
-      if (jsonString.length() < contentLength) {
-        isValid = false;
-      }
     }
     board.pingTimeout();
 
@@ -526,6 +561,27 @@ private:
       client->println("{\"status\":\"error\",\"message\":\"Configuration not updated\"}");
     }
     board.unsetFreeze();
+  }
+
+
+  /**
+   * Handle received names of inputs and outputs.
+   *
+   * No reboot is required: outputs do not change.
+   *
+   * @param   client          The client
+   * @param   contentLength   The body length
+   */
+  void receiveNames(Client *&client, uint32_t contentLength) {
+    String body = "";
+    const bool isValid = readBody(client, contentLength, 8192, body) && io.readNamesFromJson(body.c_str(), body.length());
+    const bool isStored = isValid && io.writeNamesToFile();
+
+    client->println(isStored ? "HTTP/1.1 200 OK" : (isValid ? "HTTP/1.1 500 Internal Server Error" : "HTTP/1.1 400 Bad Request"));
+    client->println("Content-Type: application/json");
+    client->println("Connection: close");
+    client->println();
+    client->println(isStored ? "{\"status\":\"success\",\"message\":\"Names updated\"}" : "{\"status\":\"error\",\"message\":\"Names not updated\"}");
   }
 
 

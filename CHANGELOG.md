@@ -7,6 +7,7 @@ Unreleased
 ======================
 * IO: Opta board inputs are read every 2 ms by a dedicated thread with a high priority (25 ms in the library loop before): no more pulse missed when network, web or MQTT slow down the loop
 * IO: inputs debounce setting `ioDebounce` (10 ms by default), web page, JSON, Modbus register 10183
+* IO: names of inputs and outputs: new web page "Names", displayed on home page, saved without reboot, `name` in `GET /data` and `GET /io`, `POST /names`
 * IO: expansions are no longer used by library loop and sketch loop at the same time
 * MQTT: publish `pulse` and `partialPulse` also when the input is already low again
 * Serial command `print loop` displays the longest reading and delay between readings of the board inputs

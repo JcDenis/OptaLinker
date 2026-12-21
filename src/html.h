@@ -40,6 +40,7 @@ const char web_begin_html[] = R"rawliteral(<!DOCTYPE html>
   --on: #1fae6e;
   --off: #c3cfcc;
   --warn: #ff914d;
+  --name: #b84a00;
   --bar: #2f414f;
 }
 
@@ -55,6 +56,7 @@ const char web_begin_html[] = R"rawliteral(<!DOCTYPE html>
     --edge: #7b909a;
     --on: #3ddc93;
     --off: #4b5e69;
+    --name: #ff914d;
     --bar: #10181e;
   }
 }
@@ -243,6 +245,8 @@ button:disabled {
 }
 
 .strip li {
+  display: flex;
+  flex-direction: column;
   padding: 12px 8px 10px;
   text-align: center;
   font-size: .85rem;
@@ -267,7 +271,15 @@ button:disabled {
 }
 
 .strip .led {
-  display: inline-block;
+  align-self: center;
+}
+
+.strip .name {
+  flex: 1;
+  line-height: 1.25;
+  font-weight: 600;
+  color: var(--name);
+  overflow-wrap: anywhere;
 }
 
 .strip .state {
@@ -278,6 +290,26 @@ button:disabled {
 
 .stale .strip, .stale .status {
   opacity: .5;
+}
+
+/* Names page */
+
+.names {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px 24px;
+  margin-bottom: 20px;
+}
+
+.names label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.names b {
+  flex: none;
+  width: 3.2em;
 }
 
 /* Configuration page */
@@ -468,6 +500,14 @@ input:user-invalid {
         $('optaName').textContent = data.name + (data.hostname ? ', ' + data.hostname : '');
         $('optaVersion').textContent = 'v' + data.version;
       }
+
+      function add(parent, tag, className, text) {
+        const e = document.createElement(tag);
+        if (className) e.className = className;
+        if (text !== undefined) e.textContent = text;
+        parent.appendChild(e);
+        return e;
+      }
     </script>
   </head>
   <body>
@@ -477,7 +517,7 @@ input:user-invalid {
           <h1 id="optaId">Arduino Opta</h1>
           <p id="optaName">&nbsp;</p>
         </div>
-        <nav><a href="/">Informations</a><a href="/device">Configuration</a></nav>
+        <nav><a href="/">Informations</a><a href="/names">Names</a><a href="/device">Configuration</a></nav>
       </div>
     </header>
     <main class="wrap">
@@ -542,14 +582,6 @@ const char web_home_html[] = R"rawliteral(
   const otaStates = ['not checked', 'update requested', 'up to date', 'updated', 'update in progress', 'update failed'];
   let lastTime = '';
 
-  function add(parent, tag, className, text) {
-    const e = document.createElement(tag);
-    if (className) e.className = className;
-    if (text !== undefined) e.textContent = text;
-    parent.appendChild(e);
-    return e;
-  }
-
   // 10405 to 1.4.5
   function toVersion(n) {
     return [Math.floor(n / 10000), Math.floor(n / 100) % 100, n % 100].join('.');
@@ -563,6 +595,7 @@ const char web_home_html[] = R"rawliteral(
   function addStrip(parent, letter, id, ios) {
     const list = Object.values(ios || {}).filter(io => io.exists == 1);
     if (!list.length) return;
+    const named = list.some(io => io.name);
     const ul = add(parent, 'ul', 'strip');
     ul.style.setProperty('--cols', Math.min(list.length, 8));
     ul.setAttribute('aria-label', letter === 'I' ? 'Inputs' : 'Outputs');
@@ -570,6 +603,7 @@ const char web_home_html[] = R"rawliteral(
       const li = add(ul, 'li', io.state ? 'on' : '');
       add(li, 'i', io.state ? 'led on' : 'led');
       add(li, 'b', '', letter + id + '.' + io.id);
+      if (named) add(li, 'span', 'name', io.name || '');
       add(li, 'span', 'state', io.state ? 'ON' : 'OFF');
       if (letter === 'I') add(li, 'span', '', toVoltage(io.voltage));
       add(li, 'span', '', io.partialPulse + (io.partialPulse > 1 ? ' pulses' : ' pulse'));
@@ -655,6 +689,86 @@ const char web_home_html[] = R"rawliteral(
   });
 
   getData();
+</script>
+)rawliteral";
+
+/**
+ * HTML contents for the names of inputs and outputs web server page.
+ */
+const char web_names_html[] = R"rawliteral(
+<div class="note" id="optaWait" role="status">Loading names.</div>
+
+<form id="namesForm" hidden>
+  <div id="modules"></div>
+  <div class="save">
+    <button type="submit" id="save">Save names</button>
+    <span id="saved" role="status"></span>
+    <p class="note bad" id="saveError" role="alert" hidden></p>
+  </div>
+</form>
+
+<script>
+  function addNames(parent, letter, id, ios) {
+    const list = Object.values(ios || {}).filter(io => io.exists == 1);
+    if (!list.length) return;
+    add(parent, 'span', 'label', letter === 'I' ? 'Inputs' : 'Outputs');
+    const div = add(parent, 'div', 'names');
+    list.forEach(io => {
+      const label = add(div, 'label');
+      const input = document.createElement('input');
+      add(label, 'b', '', letter + id + '.' + io.id);
+      input.type = 'text';
+      input.maxLength = 24;
+      input.name = letter + id + '.' + io.id;
+      input.value = io.name || '';
+      label.append(input);
+    });
+  }
+
+  async function getNames() {
+    try {
+      const rsp = await fetch('/data');
+      if (!rsp.ok) throw new Error('HTTP ' + rsp.status);
+      const data = await rsp.json();
+      setDevice(data);
+      Object.values(data.expansion || {}).forEach(exp => {
+        const module = add($('modules'), 'fieldset');
+        add(module, 'h2', '', 'Module ' + exp.id);
+        const fields = add(module, 'div', 'fields');
+        addNames(fields, 'I', exp.id, exp.input);
+        addNames(fields, 'O', exp.id, exp.output);
+      });
+      $('optaWait').hidden = true;
+      $('namesForm').hidden = false;
+    } catch (error) {
+      $('optaWait').className = 'note bad';
+      $('optaWait').textContent = 'The names could not be loaded (' + error.message + '). Reload this page to try again.';
+    }
+  }
+
+  $('namesForm').addEventListener('input', () => { $('saved').textContent = ''; });
+
+  $('namesForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    $('save').disabled = true;
+    $('saveError').hidden = true;
+    $('saved').textContent = '';
+    try {
+      const rsp = await fetch('/names', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.fromEntries(new FormData($('namesForm'))))
+      });
+      if (!rsp.ok) throw new Error(rsp.status === 401 ? 'Login or password is wrong.' : 'HTTP ' + rsp.status + '.');
+      $('saved').textContent = 'Names saved';
+    } catch (error) {
+      $('saveError').textContent = 'Names not saved. ' + error.message;
+      $('saveError').hidden = false;
+    }
+    $('save').disabled = false;
+  });
+
+  getNames();
 </script>
 )rawliteral";
 
