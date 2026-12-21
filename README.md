@@ -227,6 +227,10 @@ Web server is available in both Ethernet and Wifi mode.
 * Default static IP address for web server is `192.168.1.231`
 * Default user and password for web interface are `admin`:`admin` and can be changed in configuration.
 
+![Informations page](docs/images/web-informations.png)
+
+![Configuration page](docs/images/web-configuration.png)
+
 Available web server entrypoints are:
 * `GET /` : HTML IO visualization page
 * `POST /form` : send new json data to this URL to udpate configuration

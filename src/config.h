@@ -353,7 +353,7 @@ public:
 	  doc["mqttInterval"] = getMqttInterval();
 	  doc["updateUrl"] = getUpdateUrl();
 
-	  for (uint8_t i; i < 4; i++) {
+	  for (uint8_t i = 0; i < 4; i++) {
 	    doc["modbusIp"][i] = getModbusIp()[i];
 	    doc["networkIp"][i] = getNetworkIp()[i];
 	    doc["networkGateway"][i] = getNetworkGateway()[i];
