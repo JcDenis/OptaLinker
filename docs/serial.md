@@ -17,7 +17,7 @@ Type a command in the serial monitor and send it:
 | `print io` | Print all inputs and outputs values (JSON) |
 | `print store` | Print the keys stored in the flash memory |
 | `print boot` | Print the number of boots of the device |
-| `print loop` | Print the number of library loops per second |
+| `print loop` | Print the number of library loops per second, and the longest reading and delay between readings of the board inputs |
 | `print ip` | Print the device IP address |
 | `print time` | Print the device time |
 | `update time` | Synchronize the device time with the NTP server |

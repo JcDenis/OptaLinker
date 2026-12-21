@@ -33,8 +33,13 @@ UIDs are used in MQTT topics, in the web interface, and as Modbus discrete input
 
 ## Inputs
 
-Inputs are read every 25 ms (poll delay, see `linker.io->setPollDelay()`). Each input is read as a voltage,
-then converted to a digital state with a hysteresis:
+* **Opta board**: inputs are read every 2 ms by a dedicated thread with a high priority. Pulses are counted
+  even if network, web or MQTT slow down the library loop.
+* **Expansions**: inputs are read by the library loop every 25 ms (poll delay, see `linker.io->setPollDelay()`),
+  because their communication is too slow. Short pulses can be missed if the loop is slowed down:
+  connect fast machines to the Opta board inputs.
+
+Each input is read as a voltage, then converted to a digital state with a hysteresis:
 
 | Board | Goes high above | Stays high above |
 | --- | --- | --- |
@@ -44,6 +49,19 @@ then converted to a digital state with a hysteresis:
 Note: Opta board voltage is computed with a 10V full scale.
 
 A pulse is counted on each rising edge (low to high).
+
+### Debounce
+
+An input changes only if it keeps its new state during `ioDebounce` milliseconds (default 10, from 0 to 250,
+see [Configuration](configuration.md#inputs)): bounces of a contact are not counted. It must be:
+
+* longer than the bounces of the contact (a few milliseconds for most relays and switches),
+* shorter than the shortest pulse **and** the shortest pause between two pulses.
+
+With 0 there is no debounce: use it only with solid state sensors, or each bounce can be counted as a pulse.
+On expansions, a debounce up to the poll delay (25 ms) has no effect.
+
+Serial command `print loop` also displays the longest reading of the board inputs and the longest delay between two readings.
 
 ## Outputs
 

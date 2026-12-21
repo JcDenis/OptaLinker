@@ -3,6 +3,14 @@ TODO
 * Add io values stack (when offline)
 * Add full MQTT OTA update (missing binary)
 
+Unreleased
+======================
+* IO: Opta board inputs are read every 2 ms by a dedicated thread with a high priority (25 ms in the library loop before): no more pulse missed when network, web or MQTT slow down the loop
+* IO: inputs debounce setting `ioDebounce` (10 ms by default), web page, JSON, Modbus register 10183
+* IO: expansions are no longer used by library loop and sketch loop at the same time
+* MQTT: publish `pulse` and `partialPulse` also when the input is already low again
+* Serial command `print loop` displays the longest reading and delay between readings of the board inputs
+
 OptaLinker 1.4.6 - 2026.12.21
 ======================
 * Web: new design of the pages, readable on phones, with dark mode; inputs and outputs displayed as the terminal strips of each module

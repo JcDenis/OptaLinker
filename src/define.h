@@ -79,6 +79,12 @@
 #define OPTALINKER_TIME_SERVER "pool.ntp.org"
 
 
+// Inputs
+
+// Unit: 0~250 millisecond. Default: 10. Action: An input must keep its new state this time to change (0 = no debounce)
+#define OPTALINKER_IO_DEBOUNCE 10
+
+
 // Serial RS485
 
 // Units: 0~2. Default: 0. Action: Serial RS485 type: 0=disable, 1=receiver, 2=sender

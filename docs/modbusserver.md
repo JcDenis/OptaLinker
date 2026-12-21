@@ -115,12 +115,13 @@ the device stores the new configuration but does not reboot, the OTA update rebo
 
 ### Device
 
-Length: 103
+Length: 104
 
 * 10080 ~ 10080 : T1 : CH : Device ID. Must be 0~254
 * 10081 ~ 10082 : T3 : CH : Time Offset. First reg is offset sign. Second reg is offset. Must be -24~24
 * 10083 ~ 10132 : T4 : CH : Device User Login.
 * 10133 ~ 10182 : T4 : CH : Device User Password.
+* 10183 ~ 10183 : T1 : CH : Inputs debounce in milliseconds. Must be 0~250
 
 Device User Login and Password are not exposed in Registers, leave them empty to keep old values.
 

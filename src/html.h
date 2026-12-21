@@ -705,6 +705,17 @@ const char web_device_html[] = R"rawliteral(
   </fieldset>
 
   <fieldset>
+    <h2>Inputs</h2>
+    <div class="fields">
+      <div class="field">
+        <label for="ioDebounce">Debounce</label>
+        <input type="number" id="ioDebounce" min="0" max="250" required>
+        <p>In milliseconds, from 0 to 250. An input must keep its new state this time to be counted: shorter than the shortest pulse, longer than the bounces of the contact.</p>
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset>
     <h2>Network</h2>
     <div class="fields">
       <div class="field" data-show="wifiBoard">
@@ -913,7 +924,7 @@ const char web_device_html[] = R"rawliteral(
 <script>
   const form = $('configForm');
   const texts = ['deviceUser', 'devicePassword', 'timeServer', 'networkSsid', 'networkPassword', 'mqttUser', 'mqttPassword', 'mqttBase', 'updateUrl'];
-  const numbers = ['deviceId', 'timeOffset', 'rs485Baudrate', 'rs485EndChar', 'modbusPort', 'modbusFrame', 'mqttPort', 'mqttInterval'];
+  const numbers = ['deviceId', 'timeOffset', 'ioDebounce', 'rs485Baudrate', 'rs485EndChar', 'modbusPort', 'modbusFrame', 'mqttPort', 'mqttInterval'];
   const choices = ['networkWifi', 'networkDhcp', 'rs485Type', 'rs485ToMqtt', 'modbusType'];
   const ips = ['networkIp', 'networkGateway', 'networkSubnet', 'networkDns', 'mqttIp', 'modbusIp'];
   const preset = $('rs485EndCharPreset');

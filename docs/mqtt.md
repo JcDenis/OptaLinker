@@ -45,7 +45,7 @@ Inputs and outputs:
 When an input or output changes:
 
 * `state` and `voltage` are always published,
-* `pulse` and `partialPulse` are published when it goes high,
+* `pulse` and `partialPulse` are published when it goes high (or low, if pulses have been counted since the last publish),
 * `high`, `partialHigh`, `low` and `partialLow` are published when it goes low.
 
 Timers of all inputs and outputs are also refreshed every minute.

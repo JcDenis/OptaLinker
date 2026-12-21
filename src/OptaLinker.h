@@ -252,6 +252,7 @@ public:
       _benchmarkCount++;
       if (state->getTime() - _benchmarkTime > 1000) {
         monitor->setMessage(LabelOptaLinkerBenchmarkLine + String(_benchmarkCount));
+        monitor->setMessage(LabelIoSample + io->getSampleStats());
 
         if (_benchmarkRepeat < 10) {
           _benchmarkTime = state->getTime();
