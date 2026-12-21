@@ -371,6 +371,52 @@ private:
   }
 
   /**
+   * Report why the firmware version file can not be read.
+   *
+   * @param   url     The version file URL
+   * @param   file    The reason
+   * @param   detail  The displayed reason
+   *
+   * @return  0, no version
+   */
+  uint32_t otaVersionFail(const String &url, OtaFileType file, const String &detail) {
+    monitor->setMessage(LabelUpdateVersionFileFail + url + " (" + detail + ")", MonitorWarning);
+    version->setOtaFile(file);
+
+    return 0;
+  }
+
+  /**
+   * Get HTTP status of an URL.
+   *
+   * Only used to explain an error: MbedSocketClass does not give the status.
+   *
+   * @param   url  The URL (http only)
+   *
+   * @return  The HTTP status, 0 if unknown
+   */
+  int otaHttpStatus(const String &url) {
+    String host, path;
+    uint16_t port = 80;
+    if (!otaParseHttpUrl(url, host, port, path)) {
+
+      return 0;
+    }
+
+    EthernetClient ethernetClient;
+    WiFiClient wifiClient;
+    Client *client = network->isEthernet() ? static_cast<Client*>(&ethernetClient) : static_cast<Client*>(&wifiClient);
+    HttpClient http(*client, host.c_str(), port);
+    http.setHttpResponseTimeout(5000);
+    otaFeedWatchdog();
+    int status = http.get(path) == HTTP_SUCCESS ? http.responseStatusCode() : 0;
+    http.stop();
+    otaFeedWatchdog();
+
+    return status > 0 ? status : 0;
+  }
+
+  /**
    * Get firmware version from the version file next to the firmware file.
    *
    * For update URL "http://server/path/firmware.ota", version file is "http://server/path/firmware.json",
@@ -391,6 +437,7 @@ private:
       url = url.substring(0, query);
     }
     if (!url.endsWith(".ota")) {
+      version->setOtaFile(OtaFileOk);
 
       return 0;
     }
@@ -399,17 +446,21 @@ private:
     _otaJsonLen = 0;
     _otaJson[0] = '\0';
     int length = socket->download(url.c_str(), url.startsWith("https://"), mbed::callback(otaJsonChunk));
-    if (length <= 0 || _otaJsonLen == 0) {
-      monitor->setMessage(LabelUpdateVersionFileFail + url, MonitorWarning);
-
-      return 0;
+    if (length < 0) {
+      return otaVersionFail(url, OtaFileConnection, LabelUpdateFileConnection + String(length));
     }
 
     JsonDocument doc;
-    if (deserializeJson(doc, _otaJson) != DeserializationError::Ok) {
-      monitor->setMessage(LabelUpdateVersionFileFail + url, MonitorWarning);
+    // Length is 0 if server does not send it: only the content counts
+    if (_otaJsonLen == 0 || deserializeJson(doc, _otaJson) != DeserializationError::Ok || doc["version"].isNull()) {
+      int status = otaHttpStatus(url);
+      if (status >= 300) {
+        return otaVersionFail(url, OtaFileStatus, LabelUpdateFileStatus + String(status));
+      }
 
-      return 0;
+      return _otaJsonLen == 0
+        ? otaVersionFail(url, OtaFileEmpty, LabelUpdateFileEmpty)
+        : otaVersionFail(url, OtaFileInvalid, LabelUpdateFileInvalid);
     }
 
     // Firmware fingerprint (optional)
@@ -419,12 +470,7 @@ private:
       _otaSha256.toLowerCase();
     }
 
-    if (doc["version"].isNull()) {
-      monitor->setMessage(LabelUpdateVersionFileFail + url, MonitorWarning);
-
-      return 0;
-    }
-
+    version->setOtaFile(OtaFileOk);
     uint32_t value = doc["version"].as<uint32_t>();
     monitor->setMessage(LabelUpdateVersionFile + String(value), MonitorInfo);
 
@@ -716,6 +762,8 @@ private:
               if (urlVersion > 0) {
                 ol.version->setOtaVersion(urlVersion);
               }
+            } else {
+              ol.version->setOtaFile(OtaFileOk);
             }
 
             if (!ol.network->isConnected() || !otaUrl.length() || !ol.version->getOtaVersion()) {

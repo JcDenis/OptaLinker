@@ -580,6 +580,8 @@ const char web_home_html[] = R"rawliteral(
 <script>
   // Same order as OtaType
   const otaStates = ['not checked', 'update requested', 'up to date', 'updated', 'update in progress', 'update failed'];
+  // Same order as OtaFileType
+  const otaFiles = ['', 'no connection to the firmware server', 'firmware not available on the server', 'empty answer from the firmware server', 'wrong answer from the firmware server'];
   let lastTime = '';
 
   // 10405 to 1.4.5
@@ -621,8 +623,8 @@ const char web_home_html[] = R"rawliteral(
     const ota = Number(data.otaState);
     const online = Number(data.otaVersion);
     $('otaVersion').textContent = data.version;
-    $('otaState').textContent = '(' + (otaStates[ota] || 'unknown') + (online && toVersion(online) !== data.version ? ', online version ' + toVersion(online) : '') + ')';
-    $('otaStatus').className = ota === 5 ? 'led warn' : 'led on';
+    $('otaState').textContent = '(' + (data.otaFile ? otaFiles[data.otaFile] + ', check its URL in Configuration' : (otaStates[ota] || 'unknown')) + (online && toVersion(online) !== data.version ? ', online version ' + toVersion(online) : '') + ')';
+    $('otaStatus').className = ota === 5 || data.otaFile ? 'led warn' : 'led on';
 
     $('mqttStatus').className = data.mqttConnected ? 'led on' : 'led warn';
     $('mqttText').textContent = data.mqttConnected ? 'MQTT connected' : 'MQTT disconnected';

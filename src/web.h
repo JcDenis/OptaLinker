@@ -468,6 +468,7 @@ private:
     doc["time"] = clock.toString();
     doc["gmt"] = config.getTimeOffset();
     doc["otaState"] = String(version.getOtaState());
+    doc["otaFile"] = version.getOtaFile();
     doc["otaVersion"] = String(version.getOtaVersion());
 
     // io

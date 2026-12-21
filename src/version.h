@@ -49,6 +49,11 @@ private:
    */
   OtaType _state = OtaNone;
 
+  /**
+   * Result of the last reading of the firmware version file.
+   */
+  OtaFileType _file = OtaFileOk;
+
 public:
 
   /**
@@ -133,6 +138,25 @@ public:
   uint32_t getOtaVersion() {
 
     return _ota;
+  }
+
+  /**
+   * Set result of the last reading of the firmware version file.
+   *
+   * @param   The result
+   */
+  void setOtaFile(OtaFileType file) {
+    _file = file;
+  }
+
+  /**
+   * Get result of the last reading of the firmware version file.
+   *
+   * @return  The result, see OtaFileType
+   */
+  uint8_t getOtaFile() {
+
+    return _file;
   }
 
   /**

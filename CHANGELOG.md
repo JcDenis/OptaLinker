@@ -2,6 +2,11 @@ TODO
 ====
 * Add full MQTT OTA update (missing binary)
 
+Unreleased
+======================
+* OTA: tell why the firmware version file can not be read (no connection, HTTP error, empty or wrong answer), on serial monitor and on web home page (`otaFile` in `GET /data`)
+* OTA: accept a version file sent without its length by the server
+
 OptaLinker 1.4.7 - 2026.12.21
 ======================
 * IO: Opta board inputs are read every 2 ms by a dedicated thread with a high priority (25 ms in the library loop before): no more pulse missed when network, web or MQTT slow down the loop

@@ -126,6 +126,17 @@ enum OtaType {
 };
 
 /**
+ * Result of the last reading of the firmware version file.
+ */
+enum OtaFileType {
+  OtaFileOk = 0,      // read, or no firmware URL
+  OtaFileConnection,  // no connection to the server
+  OtaFileStatus,      // HTTP error, for example 404 not found
+  OtaFileEmpty,       // empty answer
+  OtaFileInvalid      // answer is not a version file
+};
+
+/**
  * Input/Output type.
  */
 enum IoType {
@@ -511,6 +522,10 @@ constexpr char LabelUpdateCheck[]          = "Checking OTA update";
 constexpr char LabelUpdateUpgrade[]        = "Higher version bootloader required to perform OTA.\nPlease update the bootloader.\nFile -> Examples -> STM32H747_System -> STM32H747_manageBootloader";
 constexpr char LabelUpdateVersionFile[]     = "Firmware version from version file: ";
 constexpr char LabelUpdateVersionFileFail[] = "No firmware version file: ";
+constexpr char LabelUpdateFileConnection[]  = "no connection to the server, check protocol, address and port, error ";
+constexpr char LabelUpdateFileStatus[]      = "server answers HTTP error ";
+constexpr char LabelUpdateFileEmpty[]       = "empty answer";
+constexpr char LabelUpdateFileInvalid[]     = "answer is not a version file";
 constexpr char LabelUpdateHashOk[]          = "Firmware fingerprint verified: ";
 constexpr char LabelUpdateHashNone[]        = "No firmware fingerprint to verify, SHA-256: ";
 constexpr char LabelUpdateHashFail[]        = "Wrong firmware fingerprint, update canceled. SHA-256: ";

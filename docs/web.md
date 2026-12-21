@@ -54,6 +54,7 @@ The "Reset all inputs and outputs counters" checkbox also resets all inputs and 
   "time": "10:12:00",
   "gmt": 1,
   "otaState": "2",
+  "otaFile": 0,
   "otaVersion": "10401",
   "expansion": { ... }
 }

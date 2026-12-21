@@ -49,6 +49,17 @@ To check now instead of waiting for the next hourly check, request a check:
   the configuration is stored and applied after the update reboot.
 * Serial command `check ota`, which also prints the OTA state.
 
+If the version file can not be read, the cause is displayed on the serial monitor and on the home page of the web interface
+(`otaFile` in `GET /data`):
+
+| `otaFile` | Cause | What to check |
+| --- | --- | --- |
+| 0 | Version file read, or no firmware URL | |
+| 1 | No connection to the server | `http` or `https`, address and port of the firmware URL |
+| 2 | HTTP error, for example 404 | Path of the firmware URL, firmware uploaded on the server (http only, else 3 or 4) |
+| 3 | Empty answer | Version file on the server |
+| 4 | Answer is not a version file | `version` in the version file, login page or proxy page instead of the file |
+
 Without version file (a server that only serves the `.ota` file), the device uses the version announced by MQTT or Modbus, as before.
 
 ## Fingerprint
