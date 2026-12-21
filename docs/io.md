@@ -104,6 +104,14 @@ High and low times are measured from real elapsed time, so they stay accurate ev
 * **Full reset** of all inputs and outputs (all counters): "reset ALL" checkbox of the web configuration page,
   or serial command `reset io`.
 
+## Names
+
+Each input and output can have a name (24 characters), set in the "Names" page of the [web interface](web.md) and displayed on its home page.
+Names are saved at once, without reboot.
+
+A name belongs to a number (`I1.3`), not to a physical expansion: if the order of the expansions changes, check the names.
+Names are not published to MQTT nor Modbus. `reset config` and `reset io` serial commands keep them.
+
 ## Persistence
 
 Counters and timers are saved in the flash memory every minute and restored at boot.

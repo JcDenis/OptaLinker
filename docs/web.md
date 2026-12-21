@@ -12,6 +12,7 @@ Only one client is served at a time, and the web server is stopped during an OTA
 | Entry point | Description |
 | --- | --- |
 | `GET /` | Inputs and outputs page: states, pulses and high time of each input and output, refreshed automatically |
+| `GET /names` | Names of inputs and outputs page, saved without reboot |
 | `GET /device` | Configuration page |
 | `GET /favicon.ico` | Icon |
 
@@ -37,6 +38,7 @@ The "Reset all inputs and outputs counters" checkbox also resets all inputs and 
 | `GET /data` | Device information and all inputs and outputs |
 | `GET /io` | All inputs and outputs |
 | `POST /form` | Update configuration (JSON body), then reboot |
+| `POST /names` | Update names of inputs and outputs (JSON body) |
 | `GET /publish` | Publish device information and all inputs and outputs to MQTT |
 
 ### GET /data
@@ -83,6 +85,14 @@ The "Reset all inputs and outputs counters" checkbox also resets all inputs and 
 
 One `e<expansion>` entry per detected expansion, with 16 inputs `i0`~`i15` and 8 outputs `o0`~`o7`
 (`"exists": 0` for those the expansion does not have). Fields are described in [Inputs and outputs](io.md#values).
+
+A `name` field is added to inputs and outputs that have a name.
+
+### POST /names
+
+* Body: names to change, for example `{"I0.0":"Press 1","O0.2":""}`. Other names do not change, an empty name removes it.
+* A name is limited to 48 bytes (an accented letter is 2 bytes), body to 8192 bytes.
+* Answer `200` `{"status":"success",...}`, or `400` if the body is not valid. The device does not reboot.
 
 ### POST /form
 
