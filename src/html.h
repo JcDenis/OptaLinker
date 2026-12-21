@@ -40,6 +40,7 @@ const char web_begin_html[] = R"rawliteral(<!DOCTYPE html>
   --on: #1fae6e;
   --off: #c3cfcc;
   --warn: #ff914d;
+  --name: #b84a00;
   --bar: #2f414f;
 }
 
@@ -55,6 +56,7 @@ const char web_begin_html[] = R"rawliteral(<!DOCTYPE html>
     --edge: #7b909a;
     --on: #3ddc93;
     --off: #4b5e69;
+    --name: #ff914d;
     --bar: #10181e;
   }
 }
@@ -276,7 +278,7 @@ button:disabled {
   flex: 1;
   line-height: 1.25;
   font-weight: 600;
-  color: var(--warn);
+  color: var(--name);
   overflow-wrap: anywhere;
 }
 
