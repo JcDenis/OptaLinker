@@ -12,10 +12,10 @@
 #define OPTALINKER_WEB_H
 
 #include <Ethernet.h>
-#include <mbedtls/base64.h>
 #include <WiFi.h>
 
 #include "OptaLinkerModule.h"
+#include "digest.h"
 #include "html.h"
 
 namespace optalinker {
@@ -64,6 +64,19 @@ private:
   uint8_t _isStarted = 0;
 
   /**
+   * Login of the clients.
+   */
+  OptaLinkerDigest _digest;
+
+  /**
+   * Received header line.
+   *
+   * Large enough for a digest Authorization header (about 400 characters, 500 with a long user name).
+   * Not a local variable: library loop thread has a small stack.
+   */
+  char _line[640];
+
+  /**
    * Handle client.
    *
    * @param   client  The web server client
@@ -71,17 +84,13 @@ private:
   void handleClient(Client *&client) {
     client->setTimeout(5000);
     String webConnectRequest = "";
+    String webConnectAuthorization = "";
+    String webConnectOrigin = "";
+    String webConnectHost = "";
     uint32_t webConnectLength = 0;
     uint32_t webConnectContentLength = 0;
-    uint8_t webConnectAuth = 0;
     uint8_t webConnectBlank = 1;
-    // Large enough for "Authorization: Basic " (21) + base64 of user (48 chars max) + ":" + password (48 chars max) (132)
-    // Kept small: library loop thread has a small stack
-    char webConnectBuffer[160];
-    webConnectBuffer[0] = '\0';
-
-    // Expected basic auth header value, computed once per request
-    String webConnectAuthExpected = String("Authorization: Basic ") + base64EncodeString(config.getDeviceUser() + ":" + config.getDevicePassword());
+    _line[0] = '\0';
 
     while (client->connected()) {
       if (!client->available()) { // Try to kill Wifi waiting client
@@ -102,8 +111,8 @@ private:
 
         // End of headers (blank line)
         if (webChar == '\n' && webConnectBlank) {
-          if (webConnectAuth) {
-            if (webConnectRequest.startsWith("POST /form")) {
+          if (isAllowed(client, webConnectRequest, webConnectAuthorization, webConnectOrigin, webConnectHost, webConnectContentLength)) {
+            if (webConnectRequest.startsWith("POST /form ")) {
               receiveConfig(client, webConnectContentLength);
             } else if (webConnectRequest.startsWith("GET /publish ")) {
               receivePublish(client);
@@ -122,8 +131,6 @@ private:
             } else {
               sendError(client);
             }
-          } else {
-            sendAuth(client);
           }
           client->stop();
           break;
@@ -132,35 +139,34 @@ private:
         // End of a header line: parse it
         if (webChar == '\n') {
           webConnectBlank = 1;
-          webConnectBuffer[webConnectLength] = '\0';
-          String line = String(webConnectBuffer);
+          _line[webConnectLength] = '\0';
+          String line = String(_line);
           line.trim(); // remove trailing \r
 
-          // Check if basic auth is present and ok (exact match)
-          if (line.equals(webConnectAuthExpected)) {
-            webConnectAuth = 1;
-          }
-
-          // Body length (for POST)
-          String lower = line;
-          lower.toLowerCase();
-          if (lower.startsWith("content-length:")) {
-            webConnectContentLength = (uint32_t)lower.substring(15).toInt();
-          }
-
           // First line is the request
-          if (webConnectRequest.length() == 0 && (line.startsWith("GET /") || line.startsWith("POST /"))) {
-            webConnectRequest = line;
+          if (webConnectRequest.length() == 0) {
+            if (line.startsWith("GET /") || line.startsWith("POST /")) {
+              webConnectRequest = line;
+            }
+          } else {
+            readHeader(line, "Authorization:", webConnectAuthorization);
+            readHeader(line, "Origin:", webConnectOrigin);
+            readHeader(line, "Host:", webConnectHost);
+            // Body length (for POST)
+            String length = "";
+            if (readHeader(line, "Content-Length:", length)) {
+              webConnectContentLength = (uint32_t)length.toInt();
+            }
           }
 
           webConnectLength = 0;
-          webConnectBuffer[0] = '\0';
+          _line[0] = '\0';
 
         // Store header char (truncate too long lines)
         } else if (webChar != '\r') {
           webConnectBlank = 0;
-          if (webConnectLength < sizeof(webConnectBuffer) - 1) {
-            webConnectBuffer[webConnectLength++] = webChar;
+          if (webConnectLength < sizeof(_line) - 1) {
+            _line[webConnectLength++] = webChar;
           }
         }
       }
@@ -169,29 +175,114 @@ private:
   }
 
   /**
-   * Encode to base64.
+   * Read the value of a header line, if it has the given name.
    *
-   * Required to encode basic auth user:password
+   * @param   line    The header line
+   * @param   name    The header name, with colon
+   * @param   value   The value to set
    *
-   * @param   input   The string to encode
+   * @return  True if the line is this header
    */
-  String base64EncodeString(const String& input) {
-    const size_t inputLen = input.length();
-    const size_t outSize = 4 * ((inputLen + 2) / 3) + 1;
+  bool readHeader(const String &line, const char *name, String &value) {
+    const size_t length = strlen(name);
+    if (!line.substring(0, length).equalsIgnoreCase(name)) {
+      return false;
+    }
+    value = line.substring(length);
+    value.trim();
 
-    char out[outSize];
-    size_t outLen;
+    return true;
+  }
 
-    mbedtls_base64_encode(
-      (unsigned char*)out,
-      outSize,
-      &outLen,
-      (const unsigned char*)input.c_str(),
-      inputLen
-    );
+  /**
+   * Check if a request can be served, else send the answer.
+   *
+   * @param   client          The client
+   * @param   request         The request line
+   * @param   authorization   The Authorization header
+   * @param   origin          The Origin header
+   * @param   host            The Host header
+   * @param   contentLength   The body length
+   *
+   * @return  True if allowed
+   */
+  bool isAllowed(Client *&client, const String &request, const String &authorization, const String &origin, const String &host, uint32_t contentLength) {
+    // A page of another site must not use the login memorized by the browser.
+    // Origin is sent by browsers only: http://<host>. Scripts do not send it.
+    if (origin.length() > 0) {
+      int start = origin.indexOf("://");
+      if (start < 0 || !origin.substring(start + 3).equalsIgnoreCase(host)) {
+        monitor.setMessage(LabelWebOrigin, MonitorWarning);
+        skipBody(client, contentLength);
+        sendRefused(client, "403 Forbidden", "Request from another site refused.");
 
-    out[outLen] = '\0';
-    return String(out);
+        return false;
+      }
+    }
+
+    int space = request.indexOf(' ');
+    String method = request.substring(0, space);
+    String uri = request.substring(space + 1);
+    uri = uri.substring(0, uri.indexOf(' '));
+
+    DigestResult result = _digest.check(authorization, method, uri, config.getDeviceUser(), config.getDevicePassword());
+    if (result == DigestValid) {
+      if (method.equals("POST")) {
+        _digest.renew();  // a signed POST can be used only once
+      }
+
+      return true;
+    }
+
+    skipBody(client, contentLength);
+    if (result == DigestLocked) {
+      monitor.setMessage(LabelWebAuthLocked, MonitorWarning);
+      sendRefused(client, "429 Too Many Requests", "Too many wrong passwords. Try again in one minute.");
+    } else {
+      if (result == DigestWrong) {
+        monitor.setMessage(LabelWebAuthFail, MonitorWarning);
+      }
+      sendAuth(client, result == DigestStale);
+    }
+
+    return false;
+  }
+
+  /**
+   * Read and forget the body of a refused request.
+   *
+   * If connection is closed before, the browser can lose the answer.
+   *
+   * @param   client          The client
+   * @param   contentLength   The body length
+   */
+  void skipBody(Client *&client, uint32_t contentLength) {
+    uint32_t start = millis();
+    uint32_t count = 0;
+    while (count < contentLength && count < 4096 && client->connected() && (millis() - start) < 1000) {
+      if (client->available()) {
+        client->read();
+        count++;
+      } else {
+        delay(1);
+      }
+    }
+  }
+
+  /**
+   * Send a short refusal message.
+   *
+   * @param   client    The client
+   * @param   status    The HTTP status
+   * @param   message   The message
+   */
+  void sendRefused(Client *&client, const char *status, const char *message) {
+    client->print("HTTP/1.1 ");
+    client->println(status);
+    client->println("Content-Type: text/plain");
+    client->println("Connection: close");
+    client->println();
+    client->println(message);
   }
 
   /**
@@ -217,13 +308,15 @@ private:
 
 
   /**
-   * Send basic authentication request.
+   * Send digest authentication request.
    *
    * @param   client  The client
+   * @param   stale   True if only the nonce must be changed
    */
-  void sendAuth(Client *&client) {
-    client->println("HTTP/1.1 401 Authorization Required");
-    client->println("WWW-Authenticate: Basic realm=\"Secure Area\"");
+  void sendAuth(Client *&client, bool stale) {
+    client->println("HTTP/1.1 401 Unauthorized");
+    client->print("WWW-Authenticate: ");
+    client->println(_digest.getChallenge(stale));
     client->println("Content-Type: text/html");
     client->println("Connection: close");
     client->println();
@@ -320,6 +413,7 @@ private:
     doc["version"] = version.toString();
     doc["name"] = board.getName();
     doc["hostname"] = network.getHostname();
+    doc["defaultLogin"] = config.getDeviceUser().equals(OPTALINKER_DEVICE_USER) && config.getDevicePassword().equals(OPTALINKER_DEVICE_PASSWORD) ? 1 : 0;
     doc["mqttConnected"] = mqtt.isConnected();
     doc["time"] = clock.toString();
     doc["gmt"] = config.getTimeOffset();
@@ -456,6 +550,14 @@ public:
 
   uint8_t setup() {
     monitor.setMessage(LabelWebSetup, MonitorAction);
+
+    if (!_digest.setup()) {
+      // Without random secret, login can not be trusted. Other modules must keep working.
+      monitor.setMessage(LabelWebRandomFail, MonitorFail);
+      disable();
+
+      return 1;
+    }
 
     _ethernetServer = EthernetServer(80);
     _wifiServer = WiFiServer(80);

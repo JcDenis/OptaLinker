@@ -3,7 +3,7 @@
 [Back to documentation](README.md)
 
 The device runs a web server on port 80, in Ethernet and WiFi modes (including WiFi access point mode).
-All pages require HTTP basic authentication with the device user and password (default `admin` / `admin`).
+All pages require HTTP digest authentication (SHA-256, see [Security](#security)) with the device user and password (default `admin` / `admin`).
 
 Only one client is served at a time, and the web server is stopped during an OTA update download.
 
@@ -22,6 +22,7 @@ If the device does not answer (reboot, OTA update download), the page tells it, 
 ![Configuration page](images/web-configuration.png)
 
 Only the settings in use are displayed, for example the static IP is hidden in DHCP mode. Hidden settings keep their value.
+A confirmation is asked before saving, because the reboot switches the outputs off.
 If saving fails, the typed values stay in the form. After saving, the home page opens when the device has rebooted.
 
 The configuration page shows the current configuration (without passwords). Leave a password field empty to keep the current password.
@@ -46,6 +47,7 @@ The "Reset all inputs and outputs counters" checkbox also resets all inputs and 
   "version": "1.4.1",
   "name": "Arduino OPTA Wifi -- AFX00002",
   "hostname": "OPTA-4F2A1C",
+  "defaultLogin": 0,
   "mqttConnected": 1,
   "time": "10:12:00",
   "gmt": 1,
@@ -95,12 +97,24 @@ One `e<expansion>` entry per detected expansion, with 16 inputs `i0`~`i15` and 8
 Example with curl:
 
 ```
-curl -u admin:admin http://192.168.1.231/config > config.json
+curl --digest -u admin:admin http://192.168.1.231/config > config.json
 # edit config.json
-curl -u admin:admin -H "Content-Type: application/json" --data @config.json http://192.168.1.231/form
+curl --digest -u admin:admin -H "Content-Type: application/json" --data @config.json http://192.168.1.231/form
 ```
 
 ## Security
 
-Basic authentication over plain HTTP: the password is readable by anyone on the network.
-Change the default password and keep the device on a trusted network.
+The device has no HTTPS. Login uses HTTP digest authentication (RFC 7616, SHA-256): the browser signs each request,
+the password itself is not sent on the network.
+
+* After 5 wrong passwords, all requests are refused for 1 minute (`429`). Wrong passwords are forgotten 1 minute after the last one.
+* A signed `POST` can be used only once. Signatures expire after 10 minutes and on reboot, browsers sign again without asking the password.
+* Requests sent by a page of another site are refused (`403`): `Origin` header must be the address of the device.
+  Scripts do not send this header and are not concerned.
+* The home page displays a warning while the default login and password are used.
+
+Limits: contents are not encrypted. States, configuration, and **new passwords typed in the configuration page** (device, WiFi, MQTT)
+can be read on the network. A weak password can be guessed from a recorded request.
+Change the default password, with the device connected directly to the computer if possible, and keep the device on a trusted network.
+
+HTTP clients must support digest authentication with SHA-256 (basic authentication is refused).

@@ -141,6 +141,10 @@ footer a {
   color: var(--soft);
 }
 
+.note a {
+  color: var(--link);
+}
+
 button {
   padding: 9px 16px;
   font: inherit;
@@ -277,6 +281,28 @@ button:disabled {
 }
 
 /* Configuration page */
+
+.save {
+  padding-top: 24px;
+}
+
+.save .note {
+  margin: 0;
+}
+
+.save .note p {
+  margin: 0 0 12px;
+}
+
+button.quiet {
+  color: var(--text);
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+button.quiet:hover {
+  background: var(--page);
+}
 
 fieldset {
   display: grid;
@@ -500,6 +526,8 @@ const char web_error_html[] = R"rawliteral(
 const char web_home_html[] = R"rawliteral(
 <div class="note" id="optaWait" role="status">Loading device data.</div>
 
+<div class="note bad" id="defaultLogin" hidden>This device uses the default login and password. Change them in <a href="/device">Configuration</a>.</div>
+
 <div id="opta" hidden>
   <div class="status">
     <div><span>Time <b id="optaTime"></b></span></div>
@@ -554,6 +582,8 @@ const char web_home_html[] = R"rawliteral(
     lastTime = data.time.trim();
     $('optaTime').textContent = lastTime + ' GMT' + (data.gmt < 0 ? '' : '+') + data.gmt;
 
+    $('defaultLogin').hidden = !data.defaultLogin;
+
     const ota = Number(data.otaState);
     const online = Number(data.otaVersion);
     $('otaVersion').textContent = data.version;
@@ -580,20 +610,32 @@ const char web_home_html[] = R"rawliteral(
     $('optaWait').hidden = true;
   }
 
+  function wait(text) {
+    $('optaWait').className = 'note bad';
+    $('optaWait').textContent = text;
+    $('optaWait').hidden = false;
+  }
+
   // The device serves one client at a time: next request is sent only once the previous one is finished
   async function getData() {
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), 10000);
     try {
       const rsp = await fetch('/data', { signal: abort.signal });
+      if (rsp.status === 401) {
+        // Do not try again: login has changed, wrong passwords would lock the device
+        clearTimeout(timer);
+        $('opta').className = 'stale';
+        wait('The login or password has changed. Reload this page to log in.');
+        return;
+      }
       if (!rsp.ok) throw new Error('HTTP ' + rsp.status);
       show(await rsp.json());
     } catch (error) {
       console.error('Error updating status:', error);
       $('opta').className = 'stale';
-      $('optaWait').className = 'note bad';
-      $('optaWait').textContent = 'The device does not answer. ' + (lastTime ? 'Values below date from ' + lastTime + '. ' : '') + 'Trying again.';
-      $('optaWait').hidden = false;
+      wait((error.message === 'HTTP 429' ? 'Too many wrong passwords, the device is locked for one minute. ' : 'The device does not answer. ')
+        + (lastTime ? 'Values below date from ' + lastTime + '. ' : '') + 'Trying again.');
     }
     clearTimeout(timer);
     setTimeout(getData, 2000);
@@ -856,23 +898,15 @@ const char web_device_html[] = R"rawliteral(
     </div>
   </fieldset>
 
-  <fieldset>
-    <h2>Save</h2>
-    <div class="fields">
-      <div class="field">
-        <label for="currentUser">Current login</label>
-        <input type="text" id="currentUser" autocomplete="username" required>
-      </div>
-      <div class="field">
-        <label for="currentPassword">Current password</label>
-        <input type="password" id="currentPassword" autocomplete="current-password">
-      </div>
-      <div class="field">
-        <button type="submit">Save configuration and reboot</button>
-        <p class="warn" id="saveError" role="alert" hidden></p>
-      </div>
+  <div class="save">
+    <button type="submit" id="save">Save configuration and reboot</button>
+    <div class="note bad" id="confirm" role="alert" hidden>
+      <p>The device will reboot and its outputs will switch off. Save this configuration?</p>
+      <button type="button" class="quiet" id="confirmNo">Cancel</button>
+      <button type="button" id="confirmYes">Save and reboot</button>
     </div>
-  </fieldset>
+    <p class="note bad" id="saveError" role="alert" hidden></p>
+  </div>
 
 </form>
 
@@ -987,18 +1021,35 @@ const char web_device_html[] = R"rawliteral(
   });
   form.addEventListener('input', refresh);
 
-  form.addEventListener('submit', async e => {
+  // First click only asks for a confirmation: saving reboots the device
+  function askConfirm(ask) {
+    $('confirm').hidden = !ask;
+    $('save').hidden = ask;
+  }
+
+  form.addEventListener('submit', e => {
     e.preventDefault();
-    const button = form.querySelector('button');
-    button.disabled = true;
     $('saveError').hidden = true;
+    askConfirm(true);
+    $('confirmNo').focus();
+  });
+  form.addEventListener('input', () => askConfirm(false));
+  $('confirmNo').addEventListener('click', () => {
+    askConfirm(false);
+    $('save').focus();
+  });
+
+  $('confirmYes').addEventListener('click', async () => {
+    askConfirm(false);
+    $('save').disabled = true;
     try {
       const response = await fetch('/form', {
         method: 'POST',
-        headers: { 'Authorization': 'Basic ' + btoa($('currentUser').value + ':' + $('currentPassword').value), 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(readForm())
       });
-      if (response.status === 401) throw new Error('Current login or password is wrong.');
+      if (response.status === 401) throw new Error('Login or password is wrong.');
+      if (response.status === 429) throw new Error('Too many wrong passwords. Try again in one minute.');
       if (!response.ok) throw new Error('The device refused this configuration.');
       form.hidden = true;
       message('Configuration saved, the device is rebooting. This page opens again when it is ready. If you changed its IP address, open the new address.');
@@ -1008,7 +1059,7 @@ const char web_device_html[] = R"rawliteral(
       $('saveError').textContent = 'Configuration not saved. ' + error.message;
       $('saveError').hidden = false;
     }
-    button.disabled = false;
+    $('save').disabled = false;
   });
 
   getConfig();

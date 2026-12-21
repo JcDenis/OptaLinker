@@ -9,6 +9,12 @@ Unreleased
 * Web: home page shows host name, OTA state as text, and tells when the device does not answer
 * Web: configuration page only displays the settings in use, warns if serial RS485 and Modbus RTU are both enabled, accepts a pasted IP address
 * Web: configuration page keeps the typed values if saving fails, and waits for the end of the reboot
+* Web: digest authentication (SHA-256) instead of basic: the password is no longer sent on the network. Scripts must use it too (`curl --digest`)
+* Web: locked for 1 minute after 5 wrong passwords
+* Web: requests sent by a page of another site are refused
+* Web: warning on home page while the default login and password are used (`defaultLogin` in `GET /data`)
+* Web: current login and password are no longer asked to save the configuration, but a confirmation is asked before the reboot
+* Monitor: passwords are no longer displayed when they are changed
 * Config: fix uninitialized loop counter when writing IP addresses to JSON
 
 OptaLinker 1.4.5 - 2026.12.16
