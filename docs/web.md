@@ -15,9 +15,18 @@ Only one client is served at a time, and the web server is stopped during an OTA
 | `GET /device` | Configuration page |
 | `GET /favicon.ico` | Icon |
 
+![Informations page](images/web-informations.png)
+
+If the device does not answer (reboot, OTA update download), the page tells it, keeps the last values greyed out and tries again.
+
+![Configuration page](images/web-configuration.png)
+
+Only the settings in use are displayed, for example the static IP is hidden in DHCP mode. Hidden settings keep their value.
+If saving fails, the typed values stay in the form. After saving, the home page opens when the device has rebooted.
+
 The configuration page shows the current configuration (without passwords). Leave a password field empty to keep the current password.
 Saving the form stores the configuration and reboots the device.
-The "reset ALL" checkbox also resets all inputs and outputs counters (see [Inputs and outputs](io.md#reset)).
+The "Reset all inputs and outputs counters" checkbox also resets all inputs and outputs counters (see [Inputs and outputs](io.md#reset)).
 
 ## JSON entry points
 

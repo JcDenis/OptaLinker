@@ -3,6 +3,14 @@ TODO
 * Add io values stack (when offline)
 * Add full MQTT OTA update (missing binary)
 
+Unreleased
+======================
+* Web: new design of the pages, readable on phones, with dark mode; inputs and outputs displayed as the terminal strips of each module
+* Web: home page shows host name, OTA state as text, and tells when the device does not answer
+* Web: configuration page only displays the settings in use, warns if serial RS485 and Modbus RTU are both enabled, accepts a pasted IP address
+* Web: configuration page keeps the typed values if saving fails, and waits for the end of the reboot
+* Config: fix uninitialized loop counter when writing IP addresses to JSON
+
 OptaLinker 1.4.5 - 2026.12.16
 ======================
 * Network: host name `OPTA-<end of MAC address>` (for example OPTA-4F2A1C), sent to the DHCP server, shown on serial monitor and web `GET /data`

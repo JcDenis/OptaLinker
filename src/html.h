@@ -15,149 +15,461 @@ namespace optalinker {
 
 /**
  * HTML contents begin for all web server pages.
+ *
+ * Pages must not load anything from outside the device (no font, script or image from Internet).
  */
-const char web_begin_html[] = R"rawliteral(
-<!DOCTYPE html>
-<html>
+const char web_begin_html[] = R"rawliteral(<!DOCTYPE html>
+<html lang="en">
   <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Arduino Opta</title>
     <style>
 
-body {
-  font-family: Arial, sans-serif;
-  font-size: 1.4em;
-  margin: 0;
-  padding: 0;
-  background-color: #c7dad4;
-  color: #2f414f;
+:root {
+  color-scheme: light dark;
+  --page: #e4eeea;
+  --face: #ffffff;
+  --lit: #dcf3ec;
+  --line: #b9cdc6;
+  --text: #2f414f;
+  --soft: #566976;
+  --teal: #1b7280;
+  --link: #1b7280;
+  --edge: #7d929c;
+  --on: #1fae6e;
+  --off: #c3cfcc;
+  --warn: #ff914d;
+  --bar: #2f414f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #18222a;
+    --face: #22303a;
+    --lit: #1d4642;
+    --line: #3b4e5a;
+    --text: #e3ece9;
+    --soft: #a5b7bd;
+    --link: #6cc6d3;
+    --edge: #7b909a;
+    --on: #3ddc93;
+    --off: #4b5e69;
+    --bar: #10181e;
+  }
 }
 
 * {
   box-sizing: border-box;
 }
 
-.part {
-  margin: 20px auto;
-  padding: 10px;
-  max-width: 600px;
-  background: #fafafa;
-  border-radius: 6px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+body {
+  margin: 0;
+  font: 1rem/1.45 "Segoe UI", system-ui, Roboto, Helvetica, Arial, sans-serif;
+  background: var(--page);
+  color: var(--text);
 }
 
-h1, h2 {
-  font-size: 1.6em;
-  color: #2894a3;
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: 3px solid var(--warn);
+  outline-offset: 2px;
+}
+
+header {
+  background: var(--bar);
+  color: #fff;
+}
+
+.wrap {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+header .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 4px 24px;
+}
+
+h1 {
+  margin: 14px 0 0;
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+#optaName {
+  margin: 0 0 14px;
+  color: #c7dad4;
+}
+
+nav a {
+  display: inline-block;
+  padding: 10px 14px;
+  color: #fff;
+  text-decoration: none;
+  border-bottom: 4px solid transparent;
+}
+
+nav a:hover {
+  border-color: #c7dad4;
+}
+
+nav a[aria-current] {
+  border-color: var(--warn);
+  font-weight: 600;
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  line-height: 1.3;
+}
+
+footer {
+  padding: 24px 0;
   text-align: center;
 }
 
-input, select {
-  padding: 8px;
-  margin-bottom: 1em;
-  color: #ff914d;
-  background-color: #fafafa;
-  border: 2px solid #2f414f;
-  border-radius: 4px;
-  font-size: 0.8em;
+footer a {
+  color: var(--soft);
 }
 
-li {
-  display: flex;
-  align-items: center;
-  margin-left: 0px;
-  margin-top: 10px;
-  margin-bottom: 15px;
-}
-
-li span {
-  margin-left: 0px;
-  margin-right: 0.5em;
-}
-
-button, a:not(.footer) {
-  font-size: 1em;
-  padding: 10px;
-  color: #fafafa;
-  background-color: #2894a3;
-  border: none;
+button {
+  padding: 9px 16px;
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  background: var(--teal);
+  border: 0;
   border-radius: 4px;
   cursor: pointer;
-  text-align: center;
-  margin-bottom: 1em;
-  text-decoration: none;
 }
 
-button:hover, a:not(.footer):hover {
-  color: #2894a3 !important;
-  padding: 8px;
-  border: 2px solid #2894a3;
-  background-color: #fafafa;
+button:hover {
+  background: #145762;
 }
 
-button.selected {
-  background-color: #ff914d;
-  color: #fafafa;
+button:disabled {
+  opacity: .6;
+  cursor: default;
+}
+
+.note {
+  margin: 20px 0;
+  padding: 12px 16px;
+  background: var(--face);
+  border-left: 5px solid var(--teal);
+}
+
+.note.bad {
+  border-color: var(--warn);
 }
 
 .led {
-  width: 20px;
-  height: 20px;
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  flex-shrink: 0;
+  background: var(--off);
 }
 
-.high {
-  background-color: #2894a3;
+.led.on {
+  background: var(--on);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--on) 30%, transparent);
 }
 
-.low {
-  background-color: #ff914d;
+.led.warn {
+  background: var(--warn);
 }
 
-.field label {
+/* Home page */
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 32px;
+  min-height: 40px;
+  margin: 20px 0;
+}
+
+.status div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.module {
+  margin-bottom: 28px;
+  background: var(--face);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.plate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 16px;
+  padding: 12px 16px;
+  color: #fff;
+  background: var(--teal);
+}
+
+.plate p {
+  margin: 0;
+}
+
+.strip {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.strip li {
+  padding: 12px 8px 10px;
+  text-align: center;
+  font-size: .85rem;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.strip li.on {
+  background: var(--lit);
+}
+
+.strip b {
+  display: block;
+  margin-top: 6px;
+  font-size: 1.05rem;
+  color: var(--text);
+}
+
+.strip span {
   display: block;
 }
 
-.field p, .group p {
-  color: #c7dad4;
-  font-style: italic;
-  font-size: 0.8em;
-  margin-top: -0.6em;
-  margin-bottom: 0.8em;
+.strip .led {
+  display: inline-block;
 }
 
-.center, h3 {
+.strip .state {
+  margin-bottom: 4px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.stale .strip, .stale .status {
+  opacity: .5;
+}
+
+/* Configuration page */
+
+fieldset {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 0 24px;
+  margin: 0;
+  padding: 24px 0 8px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.fields {
+  min-width: 0;
+}
+
+.field {
+  margin-bottom: 18px;
+}
+
+.field label, .label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.field p {
+  max-width: 34em;
+  margin: 4px 0 0;
+  font-size: .875rem;
+  color: var(--soft);
+}
+
+.field p.warn {
+  padding-left: 10px;
+  color: var(--text);
+  border-left: 4px solid var(--warn);
+}
+
+input, select {
+  width: 100%;
+  max-width: 22em;
+  padding: 8px 10px;
+  font: inherit;
+  color: var(--text);
+  background: var(--face);
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+}
+
+input[type=number] {
+  width: 8em;
+}
+
+input:user-invalid {
+  border: 2px solid var(--warn);
+}
+
+.ip {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+}
+
+.ip input {
+  width: 3.6em;
+  padding: 8px 4px;
   text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
 }
 
-.footer {
-  text-decoration: none;
-  color: #2f414f;
-}
-
-.hidden, .hiddenboard {
+.ip input::-webkit-inner-spin-button {
   display: none;
 }
 
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.choice label {
+  position: relative;
+  margin: 0;
+  font-weight: 400;
+}
+
+.choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.choice span {
+  display: block;
+  padding: 8px 14px;
+  background: var(--face);
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+}
+
+.choice input:hover + span {
+  border-color: var(--link);
+}
+
+.choice input:checked + span {
+  color: #fff;
+  background: var(--teal);
+  border-color: var(--teal);
+}
+
+.choice input:focus-visible + span {
+  outline: 3px solid var(--warn);
+  outline-offset: 2px;
+}
+
+.field .check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--teal);
+}
+
+@media (max-width: 700px) {
+  .strip {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .strip li {
+    padding: 10px 2px 8px;
+    font-size: .8rem;
+  }
+
+  fieldset {
+    display: block;
+  }
+
+  h2 {
+    margin-bottom: 14px;
+  }
+
+  .plate h2 {
+    margin: 0;
+  }
+}
+
     </style>
+    <script>
+      const $ = id => document.getElementById(id);
+
+      // Page header and footer, from /data or /config
+      function setDevice(data) {
+        document.title = $('optaId').textContent = 'Arduino Opta ' + data.deviceId;
+        $('optaName').textContent = data.name + (data.hostname ? ', ' + data.hostname : '');
+        $('optaVersion').textContent = 'v' + data.version;
+      }
+    </script>
   </head>
   <body>
-    <div class="part">
-      <h1 id="optaId">Arduino Opta</h1>
-      <p class="center" id="optaName"></p>
-      <p class="center">
-        <a href="/">Informations</a> <a href="/device">Configuration</a>
-      </p>
-    </div>
+    <header>
+      <div class="wrap">
+        <div>
+          <h1 id="optaId">Arduino Opta</h1>
+          <p id="optaName">&nbsp;</p>
+        </div>
+        <nav><a href="/">Informations</a><a href="/device">Configuration</a></nav>
+      </div>
+    </header>
+    <main class="wrap">
 )rawliteral";
 
 /**
- * HTML contents begin for all web server pages.
+ * HTML contents end for all web server pages.
  */
 const char web_end_html[] = R"rawliteral(
-    <p class="center">
-      <a class="footer" href="https://github.com/jcdenis/OptaLinker" title="Sources">OptaLinker <span id="optaVersion"></span></a>
-    </p>
+    </main>
+    <footer>
+      <a href="https://github.com/JcDenis/OptaLinker">OptaLinker <span id="optaVersion"></span></a>
+    </footer>
+    <script>
+      document.querySelectorAll('nav a').forEach(a => {
+        if (a.pathname === location.pathname) a.setAttribute('aria-current', 'page');
+      });
+    </script>
   </body>
 </html>
 )rawliteral";
@@ -166,277 +478,314 @@ const char web_end_html[] = R"rawliteral(
  * HTML contents for the authentication requirement web server page.
  */
 const char web_auth_html[] = R"rawliteral(
-<div class="part">
-  <h2>Oops</h2>
-  <ul>
-    <li>401 Unauthorized.</li>
-  </ul>
+<div class="note bad">
+  <h2>Login required</h2>
+  <p>Reload this page and enter the login and password of the device.</p>
 </div>
-
-<script>
-  async function getData() {
-    try {
-      const rsp = await fetch('/data');
-      const data = await rsp.json();
-
-      document.title = "Arduino Opta " + data.deviceId;
-      document.getElementById('optaId').innerText = "Arduino Opta " + data.deviceId;
-      document.getElementById('optaName').innerText = data.name;
-      document.getElementById('optaVersion').innerText = "v" + data.version;
-    } catch (error) {
-      console.error('Error updating status:', error);
-    }
-  }
-
-  window.onload = getData;
-</script>
 )rawliteral";
 
 /**
  * HTML contents for the 404 Not Found web server page.
  */
 const char web_error_html[] = R"rawliteral(
-<div class="part">
-  <h2>Oops</h2>
-  <ul>
-    <li>404 Not Found.</li>
-  </ul>
+<div class="note bad">
+  <h2>Page not found</h2>
+  <p>This address does not exist on the device. Use the links above.</p>
 </div>
-
-<script>
-  async function getData() {
-    try {
-      const rsp = await fetch('/data');
-      const data = await rsp.json();
-
-      document.title = "Arduino Opta " + data.deviceId;
-      document.getElementById('optaId').innerText = "Arduino Opta " + data.deviceId;
-      document.getElementById('optaName').innerText = data.name;
-      document.getElementById('optaVersion').innerText = "v" + data.version;
-    } catch (error) {
-      console.error('Error updating status:', error);
-    }
-  }
-
-  window.onload = getData;
-</script>
 )rawliteral";
 
 /**
  * HTML contents for the device state (home) web server page.
  */
 const char web_home_html[] = R"rawliteral(
-<div class="part hidden">
-  <h2>Informations</h2>
-  <ul>
-    <li><span class="led high"></span>Device time:&nbsp;<span id="optaTime" class="datetime">unknown</span></li>
-    <li><span id="otaStatus" class="led low"></span>OTA firmware:&nbsp;<span id="otaVersion" class="datetime">unknown</span> (Status:&nbsp;<span id="otaState">unknown</span>)</li>
-    <li><span id="mqttStatus" class="led low"></span><span id="mqttText">MQTT disconnected</span> <button type="button" id="mqttPublish" class="hidden">Publish to MQTT</button></li>
-  </ul>
-</div>
+<div class="note" id="optaWait" role="status">Loading device data.</div>
 
-<div class="hidden" id="expansions"></div>
-
-<div class="part" id="optaWait">
-  <h2>Loading</h2>
-  <ul></li>Trying to load data</li></ul>
+<div id="opta" hidden>
+  <div class="status">
+    <div><span>Time <b id="optaTime"></b></span></div>
+    <div><span id="otaStatus" class="led"></span><span>Firmware <b id="otaVersion"></b> <span id="otaState"></span></span></div>
+    <div><span id="mqttStatus" class="led"></span><span id="mqttText"></span> <button type="button" id="mqttPublish">Publish to MQTT</button> <span id="mqttResult" role="status"></span></div>
+  </div>
+  <div id="expansions"></div>
 </div>
 
 <script>
+  // Same order as OtaType
+  const otaStates = ['not checked', 'update requested', 'up to date', 'updated', 'update in progress', 'update failed'];
+  let lastTime = '';
 
-  const mqttPublish = document.getElementById("mqttPublish");
-  mqttPublish.addEventListener('click', async (e) => {
-    e.preventDefault();
-    try {
-      const rsp = await fetch('/publish', {
-        method: 'GET'
-      });
-      if (!rsp.ok) throw new Error('Failed to publish to MQTT');
-      alert('Published successfully to MQTT');
-    } catch (error) {
-      alert(`Error: ${error.message}`);
-    }
-  });
-
-  async function getData() {
-    try {
-      const rsp = await fetch('/data');
-      const data = await rsp.json();
-
-      document.querySelectorAll(`.hidden`).forEach(toShow => { toShow.classList.remove('hidden'); });
-      document.getElementById(`optaWait`).classList.add('hidden');
-
-      document.title = "Arduino Opta " + data.deviceId;
-      document.getElementById('optaId').innerText = "Arduino Opta " + data.deviceId;
-      document.getElementById('optaName').innerText = data.name;
-      document.getElementById('optaVersion').innerText = "v" + data.version;
-      document.getElementById('optaTime').innerText = data.time + " GMT " + (data.gmt > 0 ? "+" : "") + data.gmt;
-      document.getElementById('mqttStatus').className = data.mqttConnected ? 'led high' : 'led low';
-      document.getElementById('mqttText').innerText = data.mqttConnected ? 'MQTT connected' : 'MQTT disconnected';
-      document.getElementById('mqttPublish').className = data.mqttConnected ? '' : 'hidden';
-      document.getElementById('otaVersion').innerText = data.otaVersion;
-      document.getElementById('otaState').innerText = data.otaState;
-      document.getElementById('otaStatus').className = data.otaState < 3 ? 'led high' : 'led low';
-
-      const expansions = document.getElementById('expansions');
-      expansions.innerHTML = "";
-      Object.keys(data.expansion).forEach(exp => {
-        const eDiv = document.createElement('div');
-        eDiv.className = 'part';
-
-        const eH2 = document.createElement('h2');
-        eH2.innerText = "Module " + data.expansion[exp].id;
-        eDiv.appendChild(eH2);
-
-        const eP = document.createElement('p');
-        eP.className = 'center';
-        eP.innerText = data.expansion[exp].name;
-        eDiv.appendChild(eP);
-
-        const iH3 = document.createElement('h3');
-        iH3.innerText = "Inputs";
-        eDiv.appendChild(iH3);
-
-        const iUl = document.createElement('ul');
-        Object.keys(data.expansion[exp].input).forEach(inp => {
-          if (data.expansion[exp].input[inp].exists == 1) {
-            const iLi = document.createElement('li');
-            const led = document.createElement('span');
-            led.className = data.expansion[exp].input[inp].state ? 'led high' : 'led low';
-            iLi.appendChild(led);
-            const iSt = data.expansion[exp].input[inp].state ? "ON" : "OFF";
-            const iTm = data.expansion[exp].input[inp].partialHigh / 3600; // s to hour
-            iLi.appendChild(document.createTextNode(`[I${data.expansion[exp].id}.${data.expansion[exp].input[inp].id}] : ${iSt} : ${data.expansion[exp].input[inp].voltage.toFixed(0)}mV : ${data.expansion[exp].input[inp].partialPulse} pulse : ${iTm.toFixed(1)} Hours`));
-            iUl.appendChild(iLi);
-          }
-        });
-        eDiv.appendChild(iUl);
-
-        const oH3 = document.createElement('h3');
-        oH3.innerText = "Outputs";
-        eDiv.appendChild(oH3);
-
-        const oUl = document.createElement('ul');
-        Object.keys(data.expansion[exp].output).forEach(out => {
-          if (data.expansion[exp].output[out].exists == 1) {
-            const oLi = document.createElement('li');
-            const led = document.createElement('span');
-            led.className = data.expansion[exp].output[out].state ? 'led high' : 'led low';
-            oLi.appendChild(led);
-            const oSt = data.expansion[exp].output[out].state ? "ON" : "OFF";
-            const oTm = data.expansion[exp].output[out].partialHigh / 3600; // s to hour
-            oLi.appendChild(document.createTextNode(`[O${data.expansion[exp].id}.${data.expansion[exp].output[out].id}] : ${oSt} : ${data.expansion[exp].output[out].partialPulse} pulses : ${oTm.toFixed(1)} Hours`));
-            oUl.appendChild(oLi);
-          }
-        });
-        eDiv.appendChild(oUl);
-
-        expansions.appendChild(eDiv);
-      });
-
-    } catch (error) {
-      console.error('Error updating status:', error);
-    }
+  function add(parent, tag, className, text) {
+    const e = document.createElement(tag);
+    if (className) e.className = className;
+    if (text !== undefined) e.textContent = text;
+    parent.appendChild(e);
+    return e;
   }
 
-  setInterval(getData, 2000);
-  window.onload = getData;
+  // 10405 to 1.4.5
+  function toVersion(n) {
+    return [Math.floor(n / 10000), Math.floor(n / 100) % 100, n % 100].join('.');
+  }
+
+  function toVoltage(mv) {
+    return mv < 1000 ? mv.toFixed(0) + ' mV' : (mv / 1000).toFixed(1) + ' V';
+  }
+
+  // Terminal strip of a module: one cell by input or output
+  function addStrip(parent, letter, id, ios) {
+    const list = Object.values(ios || {}).filter(io => io.exists == 1);
+    if (!list.length) return;
+    const ul = add(parent, 'ul', 'strip');
+    ul.style.setProperty('--cols', Math.min(list.length, 8));
+    ul.setAttribute('aria-label', letter === 'I' ? 'Inputs' : 'Outputs');
+    list.forEach(io => {
+      const li = add(ul, 'li', io.state ? 'on' : '');
+      add(li, 'i', io.state ? 'led on' : 'led');
+      add(li, 'b', '', letter + id + '.' + io.id);
+      add(li, 'span', 'state', io.state ? 'ON' : 'OFF');
+      if (letter === 'I') add(li, 'span', '', toVoltage(io.voltage));
+      add(li, 'span', '', io.partialPulse + (io.partialPulse > 1 ? ' pulses' : ' pulse'));
+      add(li, 'span', '', (io.partialHigh / 3600).toFixed(1) + ' h on');
+    });
+  }
+
+  function show(data) {
+    setDevice(data);
+    lastTime = data.time.trim();
+    $('optaTime').textContent = lastTime + ' GMT' + (data.gmt < 0 ? '' : '+') + data.gmt;
+
+    const ota = Number(data.otaState);
+    const online = Number(data.otaVersion);
+    $('otaVersion').textContent = data.version;
+    $('otaState').textContent = '(' + (otaStates[ota] || 'unknown') + (online && toVersion(online) !== data.version ? ', online version ' + toVersion(online) : '') + ')';
+    $('otaStatus').className = ota === 5 ? 'led warn' : 'led on';
+
+    $('mqttStatus').className = data.mqttConnected ? 'led on' : 'led warn';
+    $('mqttText').textContent = data.mqttConnected ? 'MQTT connected' : 'MQTT disconnected';
+    $('mqttPublish').hidden = !data.mqttConnected;
+
+    const modules = document.createDocumentFragment();
+    Object.values(data.expansion || {}).forEach(exp => {
+      const module = add(modules, 'section', 'module');
+      addStrip(module, 'I', exp.id, exp.input);
+      const plate = add(module, 'div', 'plate');
+      add(plate, 'h2', '', 'Module ' + exp.id);
+      add(plate, 'p', '', exp.name);
+      addStrip(module, 'O', exp.id, exp.output);
+    });
+    $('expansions').replaceChildren(modules);
+
+    $('opta').hidden = false;
+    $('opta').className = '';
+    $('optaWait').hidden = true;
+  }
+
+  // The device serves one client at a time: next request is sent only once the previous one is finished
+  async function getData() {
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 10000);
+    try {
+      const rsp = await fetch('/data', { signal: abort.signal });
+      if (!rsp.ok) throw new Error('HTTP ' + rsp.status);
+      show(await rsp.json());
+    } catch (error) {
+      console.error('Error updating status:', error);
+      $('opta').className = 'stale';
+      $('optaWait').className = 'note bad';
+      $('optaWait').textContent = 'The device does not answer. ' + (lastTime ? 'Values below date from ' + lastTime + '. ' : '') + 'Trying again.';
+      $('optaWait').hidden = false;
+    }
+    clearTimeout(timer);
+    setTimeout(getData, 2000);
+  }
+
+  $('mqttPublish').addEventListener('click', async () => {
+    $('mqttPublish').disabled = true;
+    try {
+      const rsp = await fetch('/publish');
+      if (!rsp.ok) throw new Error('HTTP ' + rsp.status);
+      $('mqttResult').textContent = 'Published';
+    } catch (error) {
+      $('mqttResult').textContent = 'Not published (' + error.message + ')';
+    }
+    $('mqttPublish').disabled = false;
+    setTimeout(() => { $('mqttResult').textContent = ''; }, 4000);
+  });
+
+  getData();
 </script>
 )rawliteral";
 
 /**
  * HTML contents for the device configuration web server page.
+ *
+ * - .ip elements are filled with their four inputs by script: data-ip="networkIp" gives networkIp0 to networkIp3
+ * - data-show elements are displayed according to the rules of the script
  */
 const char web_device_html[] = R"rawliteral(
-  <form id="configForm">
+<div class="note" id="optaWait" role="status">Loading configuration.</div>
 
-    <div class="part">
-      <h2>Device</h2>
+<form id="configForm" hidden>
 
+  <fieldset>
+    <h2>Device</h2>
+    <div class="fields">
       <div class="field">
-        <label for="deviceId">Ident:</label>
-        <input type="number" id="deviceId" name="deviceId" min="0" max="254" size="3" required>
-        <p>ID must be between 0-254</p>
+        <label for="deviceId">Ident</label>
+        <input type="number" id="deviceId" min="0" max="254" required>
+        <p>From 0 to 254.</p>
       </div>
-
       <div class="field">
-        <label for="deviceUser">Login:</label>
-        <input type="text" id="deviceUser" name="deviceUser" required>
+        <label for="deviceUser">Login</label>
+        <input type="text" id="deviceUser" maxlength="48" autocomplete="off" required>
       </div>
-
       <div class="field">
-        <label for="devicePassword">Password:</label>
-        <input type="password" id="devicePassword" name="devicePassword">
-        <p>Fill in this field only to change current password.</p>
+        <label for="devicePassword">New password</label>
+        <input type="password" id="devicePassword" maxlength="48" autocomplete="new-password">
+        <p>Leave empty to keep the current password.</p>
       </div>
-
     </div>
+  </fieldset>
 
-    <div class="part">
-      <h2>Time</h2>
-
+  <fieldset>
+    <h2>Time</h2>
+    <div class="fields">
       <div class="field">
-        <label for="timeServer">Time server:</label>
-        <input type="text" id="timeServer" name="timeServer">
+        <label for="timeServer">Time server</label>
+        <input type="text" id="timeServer">
       </div>
-
       <div class="field">
-        <label for="timeOffset">Time offset:</label>
-        <input type="number" id="timeOffset" name="timeOffset" min="-23" max="23"  required>
-        <p>This is the time offset from GMT in hour.</p>
+        <label for="timeOffset">Time offset</label>
+        <input type="number" id="timeOffset" min="-23" max="23" required>
+        <p>Hours from GMT.</p>
       </div>
-
     </div>
+  </fieldset>
 
-    <div class="part onlyRS485">
-      <h2>RS485</h2>
-
-      <div class="group rs485Type">
-        <label for="rs485Type">Serial RS485 type:</label>
-        <div class="items">
-            <button type="button" data-input="rs485Type" data-value="1">Receiver</button>
-            <button type="button" data-input="rs485Type" data-value="2">Sender</button>
-            <button type="button" class="selected" data-input="rs485Type" data-value="0">Disable</button>
+  <fieldset>
+    <h2>Network</h2>
+    <div class="fields">
+      <div class="field" data-show="wifiBoard">
+        <span class="label">Connection</span>
+        <div class="choice">
+          <label><input type="radio" name="networkWifi" value="0" checked><span>Ethernet</span></label>
+          <label><input type="radio" name="networkWifi" value="1"><span>WiFi</span></label>
         </div>
-        <p>RS485 must be disabled to use modbus RTU server or client.</p>
       </div>
-
-      <div class="group rs485ToMqtt">
-        <label for="rs485ToMqtt">Serial RS485 to MQTT:</label>
-        <div class="items">
-          <button type="button" data-input="rs485ToMqtt" data-value="1">Enable</button>
-          <button type="button" class="selected" data-input="rs485ToMqtt" data-value="0">Disable</button>
-        </div>
-        <p>Only if set as Serial RS485 receiver.</p>
+      <div class="field" data-show="wifi">
+        <label for="networkSsid">WiFi SSID</label>
+        <input type="text" id="networkSsid" maxlength="32">
+        <p>Leave empty to use access point mode, with the static IP below.</p>
       </div>
-
+      <div class="field" data-show="wifi">
+        <label for="networkPassword">New WiFi password</label>
+        <input type="password" id="networkPassword" maxlength="48" autocomplete="new-password">
+        <p>Leave empty to keep the current password.</p>
+      </div>
       <div class="field">
-        <label for="rs485Baudrate">RS485 Baudrate:</label>
-        <select id="rs485Baudrate" name="rs485Baudrate">
-          <option value="300">300</option>
-          <option value="600">600</option>
-          <option value="750">750</option>
-          <option value="1200">1200</option>
-          <option value="2400">2400</option>
-          <option value="4800">4800</option>
-          <option value="9600">9600</option>
-          <option value="19200">19200</option>
-          <option value="31250">31250</option>
-          <option value="38400">38400</option>
-          <option value="57600">57600</option>
-          <option value="74880">74880</option>
-          <option value="112500">112500</option>
-          <option value="230400">230400</option>
-          <option value="250000">250000</option>
-          <option value="460800">460800</option>
-          <option value="500000">500000</option>
-          <option value="921600">921600</option>
+        <span class="label">Address</span>
+        <div class="choice">
+          <label><input type="radio" name="networkDhcp" value="1"><span>DHCP</span></label>
+          <label><input type="radio" name="networkDhcp" value="0" checked><span>Static IP</span></label>
+        </div>
+      </div>
+      <div class="field" data-show="staticIp">
+        <span class="label">Static IP</span>
+        <div class="ip" data-ip="networkIp"></div>
+      </div>
+      <div class="field" data-show="staticIp">
+        <span class="label">Gateway</span>
+        <div class="ip" data-ip="networkGateway"></div>
+      </div>
+      <div class="field" data-show="staticIp">
+        <span class="label">Subnet mask</span>
+        <div class="ip" data-ip="networkSubnet"></div>
+      </div>
+      <div class="field" data-show="staticIp">
+        <span class="label">DNS server</span>
+        <div class="ip" data-ip="networkDns"></div>
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <h2>MQTT</h2>
+    <div class="fields">
+      <div class="field">
+        <span class="label">Server IP</span>
+        <div class="ip" data-ip="mqttIp"></div>
+        <p>0.0.0.0 disables MQTT.</p>
+      </div>
+      <div class="field">
+        <label for="mqttPort">Port</label>
+        <input type="number" id="mqttPort" min="0" max="65535" required>
+      </div>
+      <div class="field">
+        <label for="mqttUser">User</label>
+        <input type="text" id="mqttUser" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="mqttPassword">New password</label>
+        <input type="password" id="mqttPassword" autocomplete="new-password">
+        <p>Leave empty to keep the current password.</p>
+      </div>
+      <div class="field">
+        <label for="mqttBase">Base topic</label>
+        <input type="text" id="mqttBase">
+      </div>
+      <div class="field">
+        <label for="mqttInterval">Periodical update interval</label>
+        <input type="number" id="mqttInterval" min="0" max="86400" required>
+        <p>In seconds. 0 disables periodical updates.</p>
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset data-show="rs485Board">
+    <h2>RS485</h2>
+    <div class="fields">
+      <div class="field">
+        <span class="label">Serial RS485</span>
+        <div class="choice">
+          <label><input type="radio" name="rs485Type" value="0" checked><span>Disabled</span></label>
+          <label><input type="radio" name="rs485Type" value="1"><span>Receiver</span></label>
+          <label><input type="radio" name="rs485Type" value="2"><span>Sender</span></label>
+        </div>
+        <p class="warn" data-show="rs485Conflict">Modbus RTU uses the same RS485 port: disable serial RS485 or Modbus RTU.</p>
+      </div>
+      <div class="field">
+        <label for="rs485Baudrate">Baudrate</label>
+        <select id="rs485Baudrate">
+          <option>300</option>
+          <option>600</option>
+          <option>750</option>
+          <option>1200</option>
+          <option>2400</option>
+          <option>4800</option>
+          <option>9600</option>
+          <option>19200</option>
+          <option>31250</option>
+          <option>38400</option>
+          <option>57600</option>
+          <option>74880</option>
+          <option>112500</option>
+          <option>230400</option>
+          <option>250000</option>
+          <option>460800</option>
+          <option>500000</option>
+          <option>921600</option>
         </select>
-        <p>Only for Opta RS485 and Opta Wifi board.<br />This value is also used for Modbus RTU.</p>
+        <p>Also used by Modbus RTU.</p>
       </div>
-
-      <div class="field">
-        <label for="rs485EndCharPreset">RS485 end of message:</label>
+      <div class="field" data-show="rs485Receiver">
+        <span class="label">Send received messages to MQTT</span>
+        <div class="choice">
+          <label><input type="radio" name="rs485ToMqtt" value="0" checked><span>No</span></label>
+          <label><input type="radio" name="rs485ToMqtt" value="1"><span>Yes</span></label>
+        </div>
+      </div>
+      <div class="field" data-show="rs485Serial">
+        <label for="rs485EndCharPreset">End of message</label>
         <select id="rs485EndCharPreset">
           <option value="0">End of line (\n or \r)</option>
           <option value="10">LF \n (10)</option>
@@ -448,44 +797,40 @@ const char web_device_html[] = R"rawliteral(
           <option value="35"># (35)</option>
           <option value="-1">Other ASCII code</option>
         </select>
-        <input type="number" id="rs485EndChar" name="rs485EndChar" min="0" max="255" value="0" />
-        <p>Character that ends a message, as ASCII code (0 = \n or \r).<br />The sender adds it to messages that do not end with it.</p>
+        <p>The sender adds it to messages that do not end with it.</p>
       </div>
-
+      <div class="field" data-show="rs485OtherEnd">
+        <label for="rs485EndChar">ASCII code of the end of message</label>
+        <input type="number" id="rs485EndChar" min="0" max="255" value="0" required>
+      </div>
     </div>
-    
-    <div class="part">
-      <h2>Modbus</h2>
+  </fieldset>
 
-      <div class="group modbusType">
-        <label for="modbusModbus type">Type:</label>
-        <div class="items">
-            <button type="button" class="onlyRS485" data-input="modbusType" data-value="1">RTU server</button>
-            <button type="button" data-input="modbusType" data-value="2">TCP server</button>
-            <button type="button" class="onlyRS485" data-input="modbusType" data-value="3">RTU client</button>
-            <button type="button" data-input="modbusType" data-value="4">TCP client</button>
-            <button type="button" class="selected" data-input="modbusType" data-value="0">Disable</button>
+  <fieldset>
+    <h2>Modbus</h2>
+    <div class="fields">
+      <div class="field">
+        <span class="label">Mode</span>
+        <div class="choice">
+          <label><input type="radio" name="modbusType" value="0" checked><span>Disabled</span></label>
+          <label data-show="rs485Board"><input type="radio" name="modbusType" value="1"><span>RTU server</span></label>
+          <label><input type="radio" name="modbusType" value="2"><span>TCP server</span></label>
+          <label data-show="rs485Board"><input type="radio" name="modbusType" value="3"><span>RTU client</span></label>
+          <label><input type="radio" name="modbusType" value="4"><span>TCP client</span></label>
         </div>
       </div>
-
-      <div class="field">
-        <label for="modbusIp0">Distant server IP:</label>
-        <input type="number" id="modbusIp0" name="modbusIp0" min="0" max="255" size="3" required> .
-        <input type="number" id="modbusIp1" name="modbusIp1" min="0" max="255" size="3" required> .
-        <input type="number" id="modbusIp2" name="modbusIp2" min="0" max="255" size="3" required> .
-        <input type="number" id="modbusIp3" name="modbusIp3" min="0" max="255" size="3" required>
-        <p>This is the IP of the distant modbus TCP server.</p>
+      <div class="field" data-show="modbusTcpClient">
+        <span class="label">IP of the distant server</span>
+        <div class="ip" data-ip="modbusIp"></div>
       </div>
-
-      <div class="field">
-        <label for="modbusPort">Server port:</label>
-        <input type="number" id="modbusPort" name="modbusPort" min="0" max="65535" required>
-        <p>This is the port of the distant modbus TCP server.</p>
+      <div class="field" data-show="modbusTcp">
+        <label for="modbusPort">TCP port</label>
+        <input type="number" id="modbusPort" min="0" max="65535" required>
+        <p>Port of this device as server, or of the distant server as client.</p>
       </div>
-
-      <div class="field onlyRS485">
-        <label for="modbusFrame">RTU frame format:</label>
-        <select id="modbusFrame" name="modbusFrame">
+      <div class="field" data-show="modbusRtu">
+        <label for="modbusFrame">RTU frame format</label>
+        <select id="modbusFrame">
           <option value="0">8E1 (8 bits, even parity, 1 stop bit)</option>
           <option value="1">8N1 (8 bits, no parity, 1 stop bit)</option>
           <option value="2">8O1 (8 bits, odd parity, 1 stop bit)</option>
@@ -493,403 +838,181 @@ const char web_device_html[] = R"rawliteral(
           <option value="4">8E2 (8 bits, even parity, 2 stop bits)</option>
           <option value="5">8O2 (8 bits, odd parity, 2 stop bits)</option>
         </select>
-        <p>Only for Modbus RTU server or client. All devices of the bus must use the same format and baudrate.</p>
+        <p>All devices of the bus must use the same format and baudrate.</p>
       </div>
-
     </div>
+  </fieldset>
 
-    <div class="part">
-      <h2>Network</h2>
-
-      <div class="group networkDhcp">
-        <div class="items">
-          <button type="button" data-input="networkDhcp" data-value="1">DHCP</button>
-          <button type="button" class="selected" data-input="networkDhcp" data-value="0">Static IP</button>
-        </div>
-      </div>
-
+  <fieldset>
+    <h2>Maintenance</h2>
+    <div class="fields">
       <div class="field">
-        <label for="networkIp0">Static IP:</label>
-        <input type="number" id="networkIp0" name="networkIp0" min="0" max="255" size="3" required> .
-        <input type="number" id="networkIp1" name="networkIp1" min="0" max="255" size="3" required> .
-        <input type="number" id="networkIp2" name="networkIp2" min="0" max="255" size="3" required> .
-        <input type="number" id="networkIp3" name="networkIp3" min="0" max="255" size="3" required>
-        <p>The device IPv4 address if DHCP mode is disabled.</p>
+        <label for="updateUrl">Firmware file URL (OTA update)</label>
+        <input type="text" id="updateUrl">
       </div>
-
       <div class="field">
-        <label for="netGateway0">Gateway:</label>
-        <input type="number" id="networkGateway0" name="networkGateway0" min="0" max="255" size="3" required> .
-        <input type="number" id="networkGateway1" name="networkGateway1" min="0" max="255" size="3" required> .
-        <input type="number" id="networkGateway2" name="networkGateway2" min="0" max="255" size="3" required> .
-        <input type="number" id="networkGateway3" name="networkGateway3" min="0" max="255" size="3" required>
-        <p>The device IPv4 gateway if DHCP mode is disabled.</p>
+        <label class="check"><input type="checkbox" id="clearIo">Reset all inputs and outputs counters</label>
       </div>
-
-      <div class="field">
-        <label for="networkSubnet0">Subnet mask:</label>
-        <input type="number" id="networkSubnet0" name="networkSubnet0" min="0" max="255" size="3" required> .
-        <input type="number" id="networkSubnet1" name="networkSubnet1" min="0" max="255" size="3" required> .
-        <input type="number" id="networkSubnet2" name="networkSubnet2" min="0" max="255" size="3" required> .
-        <input type="number" id="networkSubnet3" name="networkSubnet3" min="0" max="255" size="3" required>
-        <p>The device IPv4 subnet mask if DHCP mode is disabled.</p>
-      </div>
-
-      <div class="field">
-        <label for="networkDns0">DNS server:</label>
-        <input type="number" id="networkDns0" name="networkDns0" min="0" max="255" size="3" required> .
-        <input type="number" id="networkDns1" name="networkDns1" min="0" max="255" size="3" required> .
-        <input type="number" id="networkDns2" name="networkDns2" min="0" max="255" size="3" required> .
-        <input type="number" id="networkDns3" name="networkDns3" min="0" max="255" size="3" required>
-        <p>The device IPv4 DNS server IP if DHCP mode is disabled.</p>
-      </div>
-
     </div>
-    
-    <div class="part onlyWifi">
-      <h2>Wifi</h2>
+  </fieldset>
 
-      <div class="group networkWifi">
-        <div class="items">
-          <button type="button" data-input="networkWifi" data-value="1">WiFi</button>
-          <button type="button" class="selected" data-input="networkWifi" data-value="0">Ethernet</button>
-        </div>
-        <p>Only for Opta Wifi board.</p>
-      </div>
-
+  <fieldset>
+    <h2>Save</h2>
+    <div class="fields">
       <div class="field">
-        <label for="networkSsid">SSID:</label>
-        <input type="text" id="networkSsid" name="networkSsid">
-        <p>Leave SSID empty to use Access Point mode.</p>
+        <label for="currentUser">Current login</label>
+        <input type="text" id="currentUser" autocomplete="username" required>
       </div>
-
       <div class="field">
-        <label for="networkPassword">Password:</label>
-        <input type="password" id="networkPassword" name="networkPassword">
-        <p>Fill in this field only to change current password.</p>
+        <label for="currentPassword">Current password</label>
+        <input type="password" id="currentPassword" autocomplete="current-password">
       </div>
-
+      <div class="field">
+        <button type="submit">Save configuration and reboot</button>
+        <p class="warn" id="saveError" role="alert" hidden></p>
+      </div>
     </div>
+  </fieldset>
 
-    <div class="part">
-      <h2>MQTT</h2>
+</form>
 
-      <div class="field">
-        <label for="mqttIp0">Server IP:</label>
-        <input type="number" id="mqttIp0" name="mqttIp0" min="0" max="255" size="3" required> .
-        <input type="number" id="mqttIp1" name="mqttIp1" min="0" max="255" size="3" required> .
-        <input type="number" id="mqttIp2" name="mqttIp2" min="0" max="255" size="3" required> .
-        <input type="number" id="mqttIp3" name="mqttIp3" min="0" max="255" size="3" required>
-        <p>Set MQTT server IP to 0.0.0.0 to disable MQTT.</p>
-      </div>
+<script>
+  const form = $('configForm');
+  const texts = ['deviceUser', 'devicePassword', 'timeServer', 'networkSsid', 'networkPassword', 'mqttUser', 'mqttPassword', 'mqttBase', 'updateUrl'];
+  const numbers = ['deviceId', 'timeOffset', 'rs485Baudrate', 'rs485EndChar', 'modbusPort', 'modbusFrame', 'mqttPort', 'mqttInterval'];
+  const choices = ['networkWifi', 'networkDhcp', 'rs485Type', 'rs485ToMqtt', 'modbusType'];
+  const ips = ['networkIp', 'networkGateway', 'networkSubnet', 'networkDns', 'mqttIp', 'modbusIp'];
+  const preset = $('rs485EndCharPreset');
+  let saved = {};
 
-      <div class="field">
-        <label for="mqttPort">Port:</label>
-        <input type="number" id="mqttPort" name="mqttPort" min="0" max="65535" required>
-      </div>
+  const choice = name => Number(form.elements[name].value);
 
-      <div class="field">
-        <label for="mqttUser">User:</label>
-        <input type="text" id="mqttUser" name="mqttUser">
-      </div>
+  // When to display data-show elements, board types: 1 = RS485, 2 = WiFi, 3 = Lite
+  const rules = {
+    wifiBoard: () => saved.type == 2,
+    rs485Board: () => saved.type != 3,
+    wifi: () => rules.wifiBoard() && choice('networkWifi') === 1,
+    // Access point mode uses the static IP even if DHCP is selected
+    staticIp: () => choice('networkDhcp') === 0 || (rules.wifi() && $('networkSsid').value === ''),
+    rs485Serial: () => choice('rs485Type') !== 0,
+    rs485Receiver: () => choice('rs485Type') === 1,
+    rs485OtherEnd: () => rules.rs485Serial() && preset.value === '-1',
+    rs485Conflict: () => rules.rs485Serial() && rules.modbusRtu(),
+    modbusRtu: () => [1, 3].includes(choice('modbusType')),
+    modbusTcp: () => [2, 4].includes(choice('modbusType')),
+    modbusTcpClient: () => choice('modbusType') === 4,
+  };
 
-      <div class="field">
-        <label for="mqttPassword">Password:</label>
-        <input type="password" id="mqttPassword" name="mqttPassword">
-        <p>Fill in this field only to change current password.</p>
-      </div>
+  function refresh() {
+    form.querySelectorAll('[data-show]').forEach(e => { e.hidden = !rules[e.dataset.show](); });
+    // Browser must not check fields that can not be seen
+    form.querySelectorAll('input, select').forEach(e => { e.disabled = e.closest('[hidden]:not(form)') !== null; });
+  }
 
-      <div class="field">
-        <label for="mqttBase">Base topic:</label>
-        <input type="text" id="mqttBase" name="mqttBase">
-      </div>
-
-      <div class="field">
-        <label for="mqttInterval">Periodical update interval:</label>
-        <input type="number" id="mqttInterval" name="mqttInterval" min="0" max="86400" required>
-        <p >In seconds. Set interval to 0 to disable periodical update.</p>
-      </div>
-
-    </div>
-
-    <div class="part">
-      <h2>OTA update</h2>
-
-      <div class="field">
-        <label for="updateUrl">Firmware file URL:</label>
-        <input type="text" id="updateUrl" name="updateUrl">
-      </div>
-
-    </div>
-
-    <div class="part">
-      <h2>Misc.</h2>
-
-      <div class="clearIo">
-        <input type="checkbox" id="clearIo" name="clearIo" value="1">
-        <label for="clearIo">Reset all IO counters</label>
-      </div>
-
-    </div>
-
-    <div class="part">
-      <h2>Save</h2>
-
-      <div class="field">
-        <label for="currentUser">Current login:</label>
-        <input type="text" id="currentUser" name="currentUser" required>
-      </div>
-
-      <div class="field">
-        <label for="currentPassword">Current password:</label>
-        <input type="password" id="currentPassword" name="currentPassword">
-      </div>
-
-      <div class="field">
-        <button type="submit" class="button">Save configuration and reboot</button>
-      </div>
-
-    </div>
-    
-  </form>
-
-  <div class="part hidden">
-    <h2>Saving</h2>
-    <ul>
-      <li id="optaReboot">Please wait.<li>
-    </lu>
-  </div>
-
-  <script>
-    async function getConfig() {
-      try {
-        const response = await fetch('/config', { method: 'GET' });
-        if (!response.ok) throw new Error('Failed to fetch configuration');
-        const data = await response.json();
-
-        document.title = "Arduino Opta " + data.deviceId;
-        document.getElementById('optaId').innerText = "Arduino Opta " + data.deviceId;
-        document.getElementById('optaName').innerText = data.name;
-        document.getElementById('optaVersion').innerText = "v" + data.version;
-        document.getElementById('deviceId').value = data.deviceId;
-        document.getElementById('deviceUser').value = data.deviceUser;
-        document.getElementById('devicePassword').value = data.devicePassword;
-        document.getElementById('timeOffset').value = data.timeOffset;
-        document.getElementById('timeServer').value = data.timeServer;
-        document.getElementById('rs485Baudrate').value = data.rs485Baudrate;
-        const rs485EndChar = data.rs485EndChar !== undefined ? data.rs485EndChar : 0;
-        document.getElementById('rs485EndChar').value = rs485EndChar;
-        const rs485EndCharPreset = document.getElementById('rs485EndCharPreset');
-        rs485EndCharPreset.value = [...rs485EndCharPreset.options].some(o => o.value == rs485EndChar) ? rs485EndChar : '-1';
-        document.getElementById('modbusPort').value = data.modbusPort;
-        document.getElementById('modbusFrame').value = data.modbusFrame !== undefined ? data.modbusFrame : 0;
-        document.getElementById('networkSsid').value = data.networkSsid;
-        document.getElementById('networkPassword').value = data.networkPassword;
-        document.getElementById('mqttPort').value = data.mqttPort;
-        document.getElementById('mqttUser').value = data.mqttUser;
-        document.getElementById('mqttPassword').value = data.mqttPassword;
-        document.getElementById('mqttBase').value = data.mqttBase;
-        document.getElementById('mqttInterval').value = data.mqttInterval;
-        document.getElementById('updateUrl').value = data.updateUrl;
-
-        for (let i = 0; i < 4; i++) {
-          const j = i.toString();
-          document.getElementById('modbusIp' + j).value = data.modbusIp[i];
-          document.getElementById('networkIp' + j).value = data.networkIp[i];
-          document.getElementById('networkGateway' + j).value = data.networkGateway[i];
-          document.getElementById('networkSubnet' + j).value = data.networkSubnet[i];
-          document.getElementById('networkDns' + j).value = data.networkDns[i];
-          document.getElementById('mqttIp' + j).value = data.mqttIp[i];
-        }
-
-        if (data.rs485Type !== undefined) {
-          const rs485Buttons = document.querySelectorAll('.rs485Type button');
-          rs485Buttons.forEach(button => {
-            const value = button.getAttribute('data-value');
-            if (value == data.rs485Type) {
-              button.classList.add('selected');
-            } else {
-              button.classList.remove('selected');
-            }
-          });
-        }
-        if (data.rs485ToMqtt !== undefined) {
-          const rs485Buttons = document.querySelectorAll('.rs485ToMqtt button');
-          rs485Buttons.forEach(button => {
-            const value = button.getAttribute('data-value');
-            if ((value === '1' && data.rs485ToMqtt) || (value === '0' && !data.rs485ToMqtt)) {
-              button.classList.add('selected');
-            } else {
-              button.classList.remove('selected');
-            }
-          });
-        }
-        if (data.modbusType !== undefined) {
-          const modbusButtons = document.querySelectorAll('.modbusType button');
-          modbusButtons.forEach(button => {
-            const value = button.getAttribute('data-value');
-            if (value == data.modbusType) {
-              button.classList.add('selected');
-            } else {
-              button.classList.remove('selected');
-            }
-          });
-        }
-
-        if (data.networkDhcp !== undefined) {
-          const dhcpButtons = document.querySelectorAll('.networkDhcp button');
-          dhcpButtons.forEach(button => {
-            const value = button.getAttribute('data-value');
-            if ((value === '1' && data.networkDhcp) || (value === '0' && !data.networkDhcp)) {
-              button.classList.add('selected');
-            } else {
-              button.classList.remove('selected');
-            }
-          });
-        }
-        
-        if (data.networkWifi !== undefined) {
-          const wifiButtons = document.querySelectorAll('.networkWifi button');
-          wifiButtons.forEach(button => {
-            const value = button.getAttribute('data-value');
-            if ((value === '1' && data.networkWifi) || (value === '0' && !data.networkWifi)) {
-              button.classList.add('selected');
-            } else {
-              button.classList.remove('selected');
-            }
-          });
-        }
-        
-        document.querySelectorAll('.items button').forEach(button => {
-          button.addEventListener('click', function () {
-            const input = button.getAttribute('data-input');
-            const value = button.getAttribute('data-value');
-
-            button.parentElement.querySelectorAll(`.items button[data-input="${input}"]`).forEach(tormv =>  { tormv.classList.remove('selected'); });
-            button.classList.add('selected');
-          });
-        });
-        if (data.type == 3) {
-          document.querySelectorAll('.onlyRS485').forEach(tohide =>  { tohide.classList.add('hiddenboard'); });
-        }
-        if (data.type != 2) {
-          document.querySelectorAll('.onlyWifi').forEach(tohide =>  { tohide.classList.add('hiddenboard'); });
-        }
-      } catch (error) {
-        console.error('Error updating status:', error);
-      }
+  // IP addresses: four inputs, a whole address can be pasted in any of them
+  document.querySelectorAll('.ip').forEach(div => {
+    const name = div.dataset.ip;
+    const label = div.previousElementSibling.textContent;
+    for (let i = 0; i < 4; i++) {
+      if (i) div.append('.');
+      const input = document.createElement('input');
+      Object.assign(input, { type: 'number', id: name + i, min: 0, max: 255, required: true });
+      input.setAttribute('aria-label', label + ', part ' + (i + 1));
+      div.append(input);
     }
-
-    // RS485 end of message: preset list fills the ASCII code, a typed code selects its preset (or "Other")
-    const endCharPreset = document.getElementById('rs485EndCharPreset');
-    const endCharCode = document.getElementById('rs485EndChar');
-    endCharPreset.addEventListener('change', () => {
-      if (endCharPreset.value !== '-1') {
-        endCharCode.value = endCharPreset.value;
-      } else {
-        endCharCode.focus();
+    div.addEventListener('paste', e => {
+      const parts = e.clipboardData.getData('text').trim().split('.');
+      if (parts.length === 4) {
+        e.preventDefault();
+        parts.forEach((part, i) => { $(name + i).value = part; });
       }
     });
-    endCharCode.addEventListener('input', () => {
-      endCharPreset.value = [...endCharPreset.options].some(o => o.value === endCharCode.value) ? endCharCode.value : '-1';
-    });
+  });
 
-    const form = document.getElementById('configForm');
+  function message(text, bad) {
+    $('optaWait').textContent = text;
+    $('optaWait').className = bad ? 'note bad' : 'note';
+    $('optaWait').hidden = false;
+  }
 
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      document.querySelectorAll(`.hidden`).forEach(toShow => { toShow.classList.remove('hidden'); toShow.classList.add('wait'); });
-      form.querySelectorAll(`.part`).forEach(toHide => { toHide.classList.add('hidden'); });
+  async function getConfig() {
+    try {
+      const response = await fetch('/config');
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      saved = await response.json();
+      setDevice(saved);
 
-      setInterval(() => { 
-        document.getElementById(`optaReboot`).innerText += ` .`;
-      }, 2000);
+      texts.concat(numbers).forEach(name => { if (saved[name] !== undefined) $(name).value = saved[name]; });
+      choices.forEach(name => { if (saved[name] !== undefined) form.elements[name].value = String(Number(saved[name])); });
+      ips.forEach(name => saved[name].forEach((part, i) => { $(name + i).value = part; }));
+      preset.value = [...preset.options].some(o => o.value === $('rs485EndChar').value) ? $('rs485EndChar').value : '-1';
 
-      const formData = new FormData(form);
-      
-      const config = {
-        deviceId: parseInt(formData.get('deviceId'), 10),
-        deviceUser: formData.get('deviceUser'),
-        devicePassword: formData.get('devicePassword'),
-        timeOffset: parseInt(formData.get('timeOffset'), 10),
-        timeServer: formData.get('timeServer'),
-        rs485Baudrate: parseInt(formData.get('rs485Baudrate'), 10),
-        rs485ToMqtt: 0,
-        rs485EndChar: Math.min(255, Math.max(0, parseInt(formData.get('rs485EndChar'), 10) || 0)),
-        modbusPort: parseInt(formData.get('modbusPort'), 10),
-        modbusFrame: parseInt(formData.get('modbusFrame'), 10) || 0,
-        modbusIp: [ formData.get('modbusIp0'), formData.get('modbusIp1'), formData.get('modbusIp2'), formData.get('modbusIp3') ],
-        networkIp: [ formData.get('networkIp0'), formData.get('networkIp1'), formData.get('networkIp2'), formData.get('networkIp3') ],
-        networkGateway: [ formData.get('networkGateway0'), formData.get('networkGateway1'), formData.get('networkGateway2'), formData.get('networkGateway3') ],
-        networkSubnet: [ formData.get('networkSubnet0'), formData.get('networkSubnet1'), formData.get('networkSubnet2'), formData.get('networkSubnet3') ],
-        networkDns: [ formData.get('networkDns0'), formData.get('networkDns1'), formData.get('networkDns2'), formData.get('networkDns3') ],
-        networkDhcp: 0,
-        networkWifi: 0,
-        networkSsid: formData.get('networkSsid'),
-        networkPassword: formData.get('networkPassword'),
-        mqttIp: [ formData.get('mqttIp0'), formData.get('mqttIp1'), formData.get('mqttIp2'), formData.get('mqttIp3') ],
-        mqttPort: parseInt(formData.get('mqttPort'), 10),
-        mqttUser: formData.get('mqttUser'),
-        mqttPassword: formData.get('mqttPassword'),
-        mqttBase: formData.get('mqttBase'),
-        mqttInterval: parseInt(formData.get('mqttInterval'), 10),
-        updateUrl: formData.get('updateUrl'),
-      };
+      $('optaWait').hidden = true;
+      form.hidden = false;
+      refresh();
+    } catch (error) {
+      console.error('Error loading configuration:', error);
+      message('The configuration could not be loaded (' + error.message + '). Reload this page to try again.', true);
+    }
+  }
 
-      const rs485Button = document.querySelector('.rs485Type button.selected');
-      if (rs485Button) {
-        config.rs485Type = rs485Button.getAttribute('data-value');
-      }
+  // Number of a field, or its current value on the device if the field is hidden and not valid
+  function number(id, current) {
+    const value = parseInt($(id).value, 10);
+    return $(id).disabled && (isNaN(value) || value < $(id).min || value > $(id).max) ? current : value;
+  }
 
-      const rs485MqttButton = document.querySelector('.rs485ToMqtt button.selected');
-      if (rs485MqttButton) {
-        config.rs485ToMqtt = rs485MqttButton.getAttribute('data-value') === '1' ? 1 : 0;
-      }
+  // All settings are required by the device, even those that are not displayed
+  function readForm() {
+    const config = { clearIo: $('clearIo').checked ? 1 : 0 };
+    texts.forEach(name => { config[name] = $(name).value; });
+    numbers.forEach(name => { config[name] = number(name, saved[name]); });
+    choices.forEach(name => { config[name] = choice(name); });
+    ips.forEach(name => { config[name] = [0, 1, 2, 3].map(i => number(name + i, saved[name][i])); });
+    return config;
+  }
 
-      const modbusButton = document.querySelector('.modbusType button.selected');
-      if (modbusButton) {
-        config.modbusType = modbusButton.getAttribute('data-value');
-      }
+  // Go to home page as soon as the device answers again
+  async function waitReboot() {
+    try {
+      await fetch('/', { credentials: 'omit', cache: 'no-store' });
+      location.href = '/';
+    } catch (error) {
+      setTimeout(waitReboot, 3000);
+    }
+  }
 
-      const dhcpButton = document.querySelector('.networkDhcp button.selected');
-      if (dhcpButton) {
-        config.networkDhcp = dhcpButton.getAttribute('data-value') === '1' ? 1 : 0;
-      }
+  preset.addEventListener('change', () => {
+    if (preset.value !== '-1') $('rs485EndChar').value = preset.value;
+  });
+  form.addEventListener('input', refresh);
 
-      const wifiButton = document.querySelector('.networkWifi button.selected');
-      if (wifiButton) {
-        config.networkWifi = wifiButton.getAttribute('data-value') === '1' ? 1 : 0;
-      }
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const button = form.querySelector('button');
+    button.disabled = true;
+    $('saveError').hidden = true;
+    try {
+      const response = await fetch('/form', {
+        method: 'POST',
+        headers: { 'Authorization': 'Basic ' + btoa($('currentUser').value + ':' + $('currentPassword').value), 'Content-Type': 'application/json' },
+        body: JSON.stringify(readForm())
+      });
+      if (response.status === 401) throw new Error('Current login or password is wrong.');
+      if (!response.ok) throw new Error('The device refused this configuration.');
+      form.hidden = true;
+      message('Configuration saved, the device is rebooting. This page opens again when it is ready. If you changed its IP address, open the new address.');
+      scrollTo(0, 0);
+      setTimeout(waitReboot, 8000);
+    } catch (error) {
+      $('saveError').textContent = 'Configuration not saved. ' + error.message;
+      $('saveError').hidden = false;
+    }
+    button.disabled = false;
+  });
 
-      const clearIoButton = document.querySelector('.clearIo input');
-      if (clearIoButton) {
-        config.clearIo = clearIoButton.checked ? 1 : 0;
-      }
-
-      try {
-        var credentials = btoa(formData.get('currentUser') + ":" + formData.get('currentPassword'));
-        const response = await fetch('/form', {
-          method: 'POST',
-          headers: { 'Authorization': `Basic ${credentials}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify(config)
-        });
-        if (!response.ok) {
-          throw new Error('Failed to set configuration');
-        } else {
-          document.getElementById('optaReboot').innerHTML = 'Success. Device is going to reboot.';
-          window.location.href = "/";
-        }
-      } catch (error) {
-        document.getElementById('optaReboot').innerHTML = `Error: ${error.message}`;
-      }
-    });
-
-    window.onload = getConfig;
-  </script>
-
-</body>
-
-</html>
+  getConfig();
+</script>
 )rawliteral";
 
 /**
