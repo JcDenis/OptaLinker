@@ -1,6 +1,5 @@
 TODO
 ====
-* Add io values stack (when offline)
 * Add full MQTT OTA update (missing binary)
 
 OptaLinker 1.4.7 - 2026.12.21
