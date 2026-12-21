@@ -3,7 +3,7 @@ TODO
 * Add io values stack (when offline)
 * Add full MQTT OTA update (missing binary)
 
-Unreleased
+OptaLinker 1.4.7 - 2026.12.21
 ======================
 * IO: Opta board inputs are read every 2 ms by a dedicated thread with a high priority (25 ms in the library loop before): no more pulse missed when network, web or MQTT slow down the loop
 * IO: inputs debounce setting `ioDebounce` (10 ms by default), web page, JSON, Modbus register 10183
