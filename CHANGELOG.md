@@ -3,7 +3,7 @@ TODO
 * Add io values stack (when offline)
 * Add full MQTT OTA update (missing binary)
 
-Unreleased
+OptaLinker 1.4.6 - 2026.12.21
 ======================
 * Web: new design of the pages, readable on phones, with dark mode; inputs and outputs displayed as the terminal strips of each module
 * Web: home page shows host name, OTA state as text, and tells when the device does not answer
