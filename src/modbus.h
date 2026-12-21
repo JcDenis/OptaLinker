@@ -231,6 +231,7 @@ private:
     setRegisterInt16(ModbusRegisterDevice + ModbusRegisterTimeOffset, config.getTimeOffset());
     setRegisterString(ModbusRegisterDevice + ModbusRegisterDeviceUser, String("")); // Do not expose device user
     setRegisterString(ModbusRegisterDevice + ModbusRegisterDevicePassword, String("")); // Do not expose device password
+    setRegisterUint16(ModbusRegisterDevice + ModbusRegisterDeviceIoDebounce, config.getIoDebounce());
 
     // Config - Network
     setRegisterIp(ModbusRegisterNetwork + ModbusRegisterNetworkIp, config.getNetworkIp());
@@ -274,7 +275,7 @@ private:
     // Inputs
     for (uint8_t e = 0; e < io.getExpansionsNum(); e++) {
       for(uint8_t i = 0; i < io.getMaxInputNum(); i++) {
-        setRegisterIo(getInputOffset(e, i), expansion[e].input[i], 1);
+        setRegisterIo(getInputOffset(e, i), io.copyIo(expansion[e].input[i]), 1);
         //max 6*16*20
       }
     }
@@ -363,6 +364,7 @@ private:
       // Device
       config.setDeviceId(getHoldingRegisterUint16(ModbusRegisterDevice + ModbusRegisterDeviceId));
       config.setTimeOffset(getHoldingRegisterInt16(ModbusRegisterDevice + ModbusRegisterTimeOffset));
+      config.setIoDebounce(getHoldingRegisterUint16(ModbusRegisterDevice + ModbusRegisterDeviceIoDebounce));
       String deviceUser = getHoldingRegisterString(ModbusRegisterDevice + ModbusRegisterDeviceUser);
       if (deviceUser.length() > 1 && !deviceUser.equals(config.getDeviceUser())) {
         config.setDeviceUser(deviceUser);
@@ -686,10 +688,11 @@ public:
 
             // Check changes to inputs from local then update HoldingRegisters, InputRegisters, DiscreteInputs
             offset = getInputOffset(e, i);
-            if (expansion[e].input[i].update >= _updateLast) {
-              //monitor.setMessagge("Modbus registers update input " + String(expansion[e].input[i].uid) + " starting at offset " + offset, MonitorInfo);
-              setRegisterIo(offset, expansion[e].input[i], 1);
-              setDiscreteInput(expansion[e].input[i].uid, expansion[e].input[i].state);
+            IoStruct input = io.copyIo(expansion[e].input[i]);
+            if (input.update >= _updateLast) {
+              //monitor.setMessagge("Modbus registers update input " + String(input.uid) + " starting at offset " + offset, MonitorInfo);
+              setRegisterIo(offset, input, 1);
+              setDiscreteInput(input.uid, input.state);
             }
 
             // Check distant changes to intputs from HoldingRegisters then update local inputs. Manage only "input reset" from HoldingRegisters

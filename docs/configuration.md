@@ -29,6 +29,12 @@ JSON name is the name used by the web interface (`GET /config`, `POST /form`) an
 | `timeServer` | pool.ntp.org | domain name | NTP server |
 | `updateUrl` | empty | URL (48 chars max through Modbus) | URL of the firmware `.ota` file, see [OTA](ota.md) |
 
+### Inputs
+
+| JSON name | Default | Values | Description |
+| --- | --- | --- | --- |
+| `ioDebounce` | 10 | 0 ~ 250 | Time an input must keep its new state to change, in milliseconds, see [Inputs and outputs](io.md#debounce) |
+
 ### Network
 
 | JSON name | Default | Values | Description |

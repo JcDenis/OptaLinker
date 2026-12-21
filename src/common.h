@@ -177,6 +177,8 @@ struct IoStruct {
   uint32_t partialLow;
   uint32_t tickLow;  // low time not yet counted in low (ms)
   uint32_t lastTick; // last timers update time (ms)
+  uint8_t pending;       // state change waiting for debounce
+  uint32_t pendingTime;  // start time of the pending state change (ms)
 };
 
 /**
@@ -216,7 +218,7 @@ struct ExpansionStruct {
 // Groups starting offset and length definition
 constexpr uint16_t ModbusRegisterAddress         = 10000; // 10011 to 10019 empty. This address MUST never change through firmware versions
 constexpr uint16_t ModbusRegisterFirmware        = 10020; // 10074 to 10079 empty
-constexpr uint16_t ModbusRegisterDevice          = 10080; // 10183 to 10189 empty
+constexpr uint16_t ModbusRegisterDevice          = 10080; // 10184 to 10189 empty
 constexpr uint16_t ModbusRegisterNetwork         = 10190; // 10308 to 10309 empty
 constexpr uint16_t ModbusRegisterRs485           = 10310; // 10315 to 10319 empty
 constexpr uint16_t ModbusRegisterModbus          = 10320; // 10327 to 10329 empty
@@ -259,6 +261,7 @@ constexpr uint16_t ModbusRegisterDeviceId       = 0;  // T1, value 0~254
 constexpr uint16_t ModbusRegisterTimeOffset     = 1;  // T3, value -24~24
 constexpr uint16_t ModbusRegisterDeviceUser     = 3;  // T4
 constexpr uint16_t ModbusRegisterDevicePassword = 53; // T4
+constexpr uint16_t ModbusRegisterDeviceIoDebounce = 103; // T1, value 0~250
 // next 103
 
 // Offset starting at address ModbusRegisterNetwork
@@ -380,6 +383,7 @@ constexpr char LabelConfigFileRead[]           = "Reading configuration from fla
 constexpr char LabelConfigFileFail[]           = "Configuration file not found";
 constexpr char LabelConfigSetDeviceId[]        = "Set device id to: ";
 constexpr char LabelConfigSetDeviceUser[]      = "Set device user to: ";
+constexpr char LabelConfigSetIoDebounce[]      = "Set inputs debounce to: ";
 constexpr char LabelConfigSetDevicePassword[]  = "Set device password to: ";
 constexpr char LabelConfigSetTimeOffset[]      = "Set time offset to: ";
 constexpr char LabelConfigSetTimeServer[]      = "Set time server to: ";
@@ -410,6 +414,8 @@ constexpr char LabelConfigSetUpdateUrl[]       = "Set OTA update URL: ";
 // Io
 constexpr char LabelIoSetup[]           = "Configuring IO";
 constexpr char LabelIoPoll[]            = "Set inputs poll delay to: ";
+constexpr char LabelIoThread[]          = "Starting board inputs thread";
+constexpr char LabelIoSample[]          = "Board inputs reading: ";
 constexpr char LabelIoExpansionNum[]    = "Number of expansions found: ";
 constexpr char LabelIoExpansionName[]   = "Expansion ";
 constexpr char LabelIoExpansionNone[]   = "Unknown expansion name ";

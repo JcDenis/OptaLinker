@@ -46,7 +46,7 @@ private:
   uint8_t _isPoll = 0;
 
   /**
-   * io poll delay.
+   * io poll delay: expansions reading, and display of changes. Board inputs are read faster, see SamplePeriod.
    */
   uint32_t _pollDelay = 25;
 
@@ -69,6 +69,49 @@ private:
    * Expansions stack with their IO (including main baord).
    */
   ExpansionStruct _expansion[OPTA_CONTROLLER_MAX_EXPANSION_NUM + 1];
+
+  /**
+   * Delay between two readings of the board inputs, in milliseconds.
+   */
+  static const uint32_t SamplePeriod = 2;
+
+  /**
+   * Board inputs thread is started.
+   */
+  uint8_t _sampleStarted = 0;
+
+  /**
+   * Time of the last board inputs reading (us).
+   */
+  uint32_t _sampleLast = 0;
+
+  /**
+   * Longest duration of a board inputs reading (us), since last display.
+   */
+  uint32_t _sampleMax = 0;
+
+  /**
+   * Longest delay between two board inputs readings (us), since last display.
+   */
+  uint32_t _sampleGap = 0;
+
+  /**
+   * Last displayed state of inputs.
+   */
+  uint8_t _displayedState[OPTA_CONTROLLER_MAX_EXPANSION_NUM + 1][16] = {};
+
+  /**
+   * Last displayed total of pulses of inputs.
+   */
+  uint32_t _displayedPulse[OPTA_CONTROLLER_MAX_EXPANSION_NUM + 1][16] = {};
+
+  /**
+   * Lock of OptaController: expansions are used by library loop and sketch loop, and it is not thread safe.
+   *
+   * Not the same lock as the io values: an expansion can take a long time to answer, board inputs must not wait for it.
+   * When both are required, this one must be locked first.
+   */
+  rtos::Mutex _controllerMutex;
 
   /**
    * Update an io high and low timers in second.
@@ -115,6 +158,173 @@ private:
     }
   }
 
+  /**
+   * Update an input from its measured voltage: timers, state and pulses.
+   *
+   * Io values must be locked.
+   *
+   * @param   ios       The input
+   * @param   voltage   The measured voltage (mV)
+   * @param   high      The voltage to go to high state (mV)
+   * @param   low       The voltage to stay in high state (mV)
+   * @param   now       The current time (ms)
+   * @param   debounce  Time to keep a new state before accepting it (ms)
+   */
+  void updateInput(IoStruct &ios, uint16_t voltage, uint16_t high, uint16_t low, uint32_t now, uint32_t debounce) {
+    ios.voltage = voltage;
+
+    // state, take into account module voltage and previous state
+    uint8_t value = voltage > (ios.state ? low : high) ? 1 : 0;
+
+    // high/low timers (before state change)
+    tick(ios, now);
+
+    if (value == ios.state) {
+      ios.pending = 0;
+
+      return;
+    }
+
+    // debounce
+    if (!ios.pending) {
+      ios.pending = 1;
+      ios.pendingTime = now;
+    }
+    if (now - ios.pendingTime < debounce) {
+
+      return;
+    }
+    ios.pending = 0;
+
+    // pulse
+    if (value) {
+      ios.pulse++;
+      ios.partialPulse++;
+    }
+
+    // state
+    ios.state = value;
+    ios.update = now;
+  }
+
+  /**
+   * Read the board inputs.
+   *
+   * Called by the board inputs thread. It interrupts the library loop, so it must stay short:
+   * no message, no network, no expansion here.
+   */
+  void sampleBoard() {
+    const uint32_t start = micros();
+    uint16_t voltage[8];
+    for (uint8_t i = 0; i < 8; i++) {
+      // analog, convert input state into mV
+      voltage[i] = (int)(analogRead(BoardInputs[i]) * 10.0 / 4095.0 * 1000);
+    }
+
+    const uint32_t now = millis();
+    lock();
+    for (uint8_t i = 0; i < 8; i++) {
+      if (_expansion[0].input[i].exists) {
+        // main board is 0~10V
+        updateInput(_expansion[0].input[i], voltage[i], 6500, 3500, now, config.getIoDebounce());
+      }
+    }
+
+    // statistics
+    const uint32_t end = micros();
+    if (end - start > _sampleMax) {
+      _sampleMax = end - start;
+    }
+    if (_sampleLast != 0 && start - _sampleLast > _sampleGap) {
+      _sampleGap = start - _sampleLast;
+    }
+    _sampleLast = start;
+    unlock();
+  }
+
+  /**
+   * Start the board inputs thread.
+   *
+   * With a higher priority than other threads, inputs are read even if network, web or MQTT slow down the library loop.
+   */
+  void startSample() {
+    if (!_sampleStarted) {
+      _sampleStarted = 1;
+      monitor.setMessage(LabelIoThread, MonitorAction);
+
+      static OptaLinkerIo *instance = this; // rtos::Thread.start() requires a static callback
+      static rtos::Thread sampleThread(osPriorityHigh, OS_STACK_SIZE, nullptr, "inputs");
+      sampleThread.start([]() {
+        while (true) {
+          if (instance->_pollDelay > 0) {
+            instance->sampleBoard();
+          }
+          rtos::ThisThread::sleep_for(std::chrono::milliseconds(SamplePeriod));
+        }
+      });
+    }
+  }
+
+  /**
+   * Read inputs of an expansion.
+   *
+   * @param   n     The expansion number for OptaController (from 0, without main board)
+   * @param   now   The current time (ms)
+   */
+  void readExpansion(uint8_t n, uint32_t now) {
+    uint8_t e = n + 1;
+    uint16_t voltage[OPTA_DIGITAL_IN_NUM] = {};
+
+    _controllerMutex.lock();
+    DigitalMechExpansion expDmec = OptaController.getExpansion(n);
+    DigitalStSolidExpansion expDsts = OptaController.getExpansion(n);
+
+    // Update all inputs in one step
+    if (expDmec) {
+      expDmec.updateAnalogInputs();
+    } else if (expDsts) {
+      expDsts.updateAnalogInputs();
+    }
+    for (uint8_t i = 0; i < OPTA_DIGITAL_IN_NUM; i++) {
+      // analog (pinVoltage() arg to false as we update all inputs previously)
+      if (expDmec) {
+        voltage[i] = (uint16_t)(expDmec.pinVoltage(i, false) * 1000);
+      } else if (expDsts) {
+        voltage[i] = (uint16_t)(expDsts.pinVoltage(i, false) * 1000);
+      }
+    }
+    _controllerMutex.unlock();
+
+    // Expansions are read slowly: a debounce shorter than the poll delay would only lose short pulses
+    const uint32_t debounce = config.getIoDebounce() > _pollDelay ? config.getIoDebounce() : 0;
+    lock();
+    for (uint8_t i = 0; i < OPTA_DIGITAL_IN_NUM; i++) {
+      if (_expansion[e].input[i].exists) {
+        // expansions are 0~24V
+        updateInput(_expansion[e].input[i], voltage[i], 16000, 8000, now, debounce);
+      }
+    }
+    unlock();
+  }
+
+  /**
+   * Display inputs changes on serial monitor.
+   *
+   * @param   quiet   Only remember current values
+   */
+  void displayInputs(bool quiet = false) {
+    for (uint8_t e = 0; e < _expansionsNum; e++) {
+      for (uint8_t i = 0; i < getMaxInputNum(); i++) {
+        IoStruct ios = copyIo(_expansion[e].input[i]);
+        if (!quiet && ios.exists && (ios.state != _displayedState[e][i] || ios.pulse > _displayedPulse[e][i])) {
+          monitor.setMessage(String("[I") + e + "." + i + "] => " + ios.state + ", " + ios.voltage + "mV, " + ios.pulse + " pulses, " + ios.high + "s high", MonitorInfo);
+        }
+        _displayedState[e][i] = ios.state;
+        _displayedPulse[e][i] = ios.pulse;
+      }
+    }
+  }
+
 public:
   OptaLinkerIo(OptaLinkerState &_state, OptaLinkerMonitor &_monitor, OptaLinkerBoard &_board, OptaLinkerStore &_store, OptaLinkerConfig &_config) : state(_state), monitor(_monitor), board(_board), store(_store), config(_config) {}
 
@@ -139,6 +349,10 @@ public:
     initializeIo();
     readFromFile();
     writeToFile();
+    displayInputs(true);
+
+    // read board inputs in background
+    startSample();
 
     return 1;
   }
@@ -150,107 +364,36 @@ public:
       _isPoll = 1;
     }
 
-    // update inputs
     if (_isPoll) {
       const uint32_t now = state.getTime();
 
-      // read board inputs
-      for (uint8_t i = 0; i < 8; i++) {
-        if (_expansion[0].input[i].exists) {
-
-          // analog, convert input state into mV
-          uint16_t ar = (int)(analogRead(BoardInputs[i]) * 10.0 / 4095.0 * 1000);
-          _expansion[0].input[i].voltage = ar;
-
-          // state, take into account module voltage and previous state, main board is 0~10V
-          uint8_t dr = (!_expansion[0].input[i].state && ar > 6500) || (_expansion[0].input[i].state && ar > 3500);
-
-          // high/low timers (before state change)
-          tick(_expansion[0].input[i], now);
-
-          // pulse
-          if (dr && !_expansion[0].input[i].state) {
-            _expansion[0].input[i].pulse++;
-            _expansion[0].input[i].partialPulse++;
-          }
-
-          // state
-          if (dr != _expansion[0].input[i].state) {
-            monitor.setMessage(String("[I0.") + i + "] => " + dr + ", " + _expansion[0].input[i].voltage + "mV, Pulse: " + _expansion[0].input[i].pulse, MonitorInfo);
-
-            _expansion[0].input[i].state = dr;
-            _expansion[0].input[i].update = state.getTime();
-          }
-        }
-      }
+      // board inputs are read by their own thread, see sampleBoard()
 
       // read board ouput
       for (uint8_t i = 0; i < 4; i++) {
         // allways increment "high" on output
-        if (_expansion[0].output[i].exists) {
-            tick(_expansion[0].output[i], now);
-        }
+        lock();
+        tick(_expansion[0].output[i], now);
+        unlock();
       }
 
       // read expansion
       for (uint8_t n = 0; n < OptaController.getExpansionNum(); n++) {
         uint8_t e = n + 1;
         if (_expansion[e].exists && _expansion[e].type != ExpansionAnalog) { // Analog expansion not yet implemented
-
-          DigitalMechExpansion expDmec = OptaController.getExpansion(n); 
-          DigitalStSolidExpansion expDsts = OptaController.getExpansion(n);
-
-          // Update all inputs in one step
-          if (expDmec) {
-            expDmec.updateAnalogInputs();
-          } else if (expDsts) {
-            expDsts.updateAnalogInputs();
-          }
-
-          // read input
-          for (uint8_t i = 0; i < OPTA_DIGITAL_IN_NUM; i++) {
-            if (_expansion[e].input[i].exists) {
-
-              // analog (pinVoltage() arg to false as we update all inputs previously)
-              uint16_t ar = 0;
-              if (expDmec) {
-                ar = (uint16_t)(expDmec.pinVoltage(i, false) * 1000);
-              } else if (expDsts) {
-                ar = (uint16_t)(expDsts.pinVoltage(i, false) * 1000);
-              }
-              _expansion[e].input[i].voltage = ar;
-
-              // state, take into account module voltage and previous state, expansions are 0~24V
-              uint8_t dr = (!_expansion[e].input[i].state && ar > 16000) || (_expansion[e].input[i].state && ar > 8000);
-
-              // high/low timers (before state change)
-              tick(_expansion[e].input[i], now);
-
-              // pulse
-              if (dr && !_expansion[e].input[i].state) {
-                _expansion[e].input[i].pulse++;
-                _expansion[e].input[i].partialPulse++;
-              }
-
-              // state
-              if (dr != _expansion[e].input[i].state) {
-                monitor.setMessage(String("[I") + e + "." + i + "] => " + dr + ", " + _expansion[e].input[i].voltage + "mV, " + _expansion[e].input[i].pulse + " pulses, " + _expansion[e].input[i].high + "s high", MonitorInfo);
-
-                _expansion[e].input[i].state = dr;
-                _expansion[e].input[i].update = state.getTime();
-              }
-            }
-          }
+          readExpansion(n, now);
 
           // read ouput
           for (uint8_t i = 0; i < OPTA_DIGITAL_OUT_NUM; i++) {
             // allways increment "high" on output
-            if (_expansion[e].output[i].exists) {
-              tick(_expansion[e].output[i], now);
-            }
+            lock();
+            tick(_expansion[e].output[i], now);
+            unlock();
           }
         }
       }
+
+      displayInputs();
     }
 
     // Do not write expansion values to file on startup
@@ -295,6 +438,7 @@ public:
    * Initialize expansion stack.
    */
   void initializeIo() {
+    lock();
     // initialize io by filling in full array with default values
     for(uint8_t e = 0; e < OPTA_CONTROLLER_MAX_EXPANSION_NUM + 1; e++) {
       _expansion[e].exists = 0;
@@ -319,6 +463,8 @@ public:
       _expansion[0].output[i].exists = 1;
       _expansion[0].output[i].type = IoRelay;
     }
+
+    unlock();
 
     // initialize expansions io
     for (uint8_t n = 0; n < OptaController.getExpansionNum(); n++) {
@@ -418,10 +564,10 @@ public:
         doc[de]["id"] = _expansion[e].id;
         doc[de]["name"] = _expansion[e].name;
         for (uint8_t i = 0; i < getMaxInputNum(); i++) {
-          doc[de]["input"][String("i" + String(i))] = writeToJsonIo(_expansion[e].input[i]);
+          doc[de]["input"][String("i" + String(i))] = writeToJsonIo(copyIo(_expansion[e].input[i]));
         }
         for (uint8_t i = 0; i < getMaxOutputNum(); i++) {
-          doc[de]["output"][String("o" + String(i))] = writeToJsonIo(_expansion[e].output[i]);
+          doc[de]["output"][String("o" + String(i))] = writeToJsonIo(copyIo(_expansion[e].output[i]));
         }
       }
     }
@@ -541,6 +687,39 @@ public:
   }
 
   /**
+   * Get a copy of an io, with all its values of the same time.
+   *
+   * Board inputs can change at any time, use this to read several values of an io.
+   *
+   * @param   ios   An io instance
+   *
+   * @return  The copy
+   */
+  IoStruct copyIo(IoStruct &ios) {
+    lock();
+    IoStruct copy = ios;
+    unlock();
+
+    return copy;
+  }
+
+  /**
+   * Get statistics of the board inputs reading since previous call.
+   *
+   * @return  Longest reading and longest delay between two readings
+   */
+  String getSampleStats() {
+    lock();
+    const uint32_t max = _sampleMax;
+    const uint32_t gap = _sampleGap;
+    _sampleMax = 0;
+    _sampleGap = 0;
+    unlock();
+
+    return String("max ") + max + "us, every " + String(gap / 1000.0, 1) + "ms at most";
+  }
+
+  /**
    * Get an io field value.
    *
    * @param   ios   An io instance
@@ -641,7 +820,7 @@ public:
   int getInput(uint8_t expansion, uint8_t input, uint8_t query) {
     if (expansion < _expansionsNum && input < getMaxInputNum() && _expansion[expansion].exists && _expansion[expansion].input[input].exists) {
 
-      return getIo(_expansion[expansion].input[input], query);
+      return getIo(copyIo(_expansion[expansion].input[input]), query);
     }
 
     return -1;
@@ -659,7 +838,7 @@ public:
   int getOutput(uint8_t expansion, uint8_t output, uint8_t query) {
     if (expansion < _expansionsNum && output < getMaxOutputNum() && _expansion[expansion].exists && _expansion[expansion].output[output].exists) {
 
-      return getIo(_expansion[expansion].output[output], query);
+      return getIo(copyIo(_expansion[expansion].output[output]), query);
     }
 
     return -1;
@@ -702,6 +881,7 @@ public:
    */
   void resetIo(IoStruct &ios, uint8_t full = 0) {
     if (ios.exists) {
+      lock();
       if (full > 0) {
         ios.pulse = 0;
         ios.high = 0;
@@ -714,6 +894,7 @@ public:
       ios.tickLow = 0;
       ios.reset = state.getTime();
       ios.update = state.getTime();
+      unlock();
     }
   }
 
@@ -763,17 +944,22 @@ public:
         // Note: OptaController numbers expansions from 0 (without main board), so OptaLinker expansion 1 is OptaController expansion 0.
         // Expansion output pin is the OptaLinker output number as is (both start at 0).
         } else if (_expansion[expansion].type == ExpansionDmec) {
+          _controllerMutex.lock();
           DigitalMechExpansion expDmec = OptaController.getExpansion(expansion - 1);
           expDmec.digitalWrite(output, value ? HIGH : LOW, true);
           expDmec.updateDigitalOutputs();
+          _controllerMutex.unlock();
         // Digital sts expansion
         } else if (_expansion[expansion].type == ExpansionDsts) {
+          _controllerMutex.lock();
           DigitalStSolidExpansion expDsts = OptaController.getExpansion(expansion - 1);
           expDsts.digitalWrite(output, value ? HIGH : LOW, true);
           expDsts.updateDigitalOutputs();
+          _controllerMutex.unlock();
         }
 
         // high/low timers (before state change)
+        lock();
         tick(_expansion[expansion].output[output], state.getTime());
 
         // pulse
@@ -784,6 +970,7 @@ public:
 
         _expansion[expansion].output[output].state = value;
         _expansion[expansion].output[output].update = state.getTime();
+        unlock();
 
         monitor.setMessage(String("[O") + expansion + "." + output+ "] => " + value + ", " + _expansion[expansion].output[output].pulse + " pulses, " + _expansion[expansion].output[output].high + "s high", MonitorInfo);
       }

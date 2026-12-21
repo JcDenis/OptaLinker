@@ -50,6 +50,8 @@ private:
   uint16_t _modbusPort = 502;
   uint8_t _modbusFrame = 0;
 
+  uint8_t _ioDebounce = OPTALINKER_IO_DEBOUNCE;
+
   IPAddress _networkIp = { 192, 168, 1, 231 };
   IPAddress _networkGateway= { 192, 168, 1, 1 };
   IPAddress _networkSubnet = { 255, 255, 255, 0 };
@@ -229,6 +231,11 @@ public:
 	    setTimeServer(doc["timeServer"].as<String>());
 	  }
 
+	  // Optional (added in 1.4.7): configurations saved before keep default value
+	  if (!doc["ioDebounce"].isNull()) {
+	    setIoDebounce(doc["ioDebounce"].as<int>());
+	  }
+
 	  if (!doc["rs485Type"].isNull()) {
 	    setRs485Type(doc["rs485Type"].as<int>());
 	  }
@@ -335,6 +342,7 @@ public:
 	  doc["devicePassword"] = nopass ? "" : getDevicePassword();
 	  doc["timeOffset"] = getTimeOffset();
 	  doc["timeServer"] = getTimeServer();
+	  doc["ioDebounce"] = getIoDebounce();
 	  doc["rs485Type"] = getRs485Type();
 	  doc["rs485Baudrate"] = getRs485Baudrate();
 	  doc["rs485ToMqtt"] = getRs485ToMqtt();
@@ -379,6 +387,8 @@ public:
 
 	  setTimeOffset(OPTALINKER_TIME_OFFSET);
 	  setTimeServer(OPTALINKER_TIME_SERVER);
+
+	  setIoDebounce(OPTALINKER_IO_DEBOUNCE);
 
 	  setRs485Type(OPTALINKER_RS485_TYPE);
 	  setRs485Baudrate(OPTALINKER_RS485_BAUDRATE);
@@ -479,6 +489,21 @@ public:
 		if (value.length() <= MaxStringLength && !value.equals(_devicePassword)) {
 		  monitor.setMessage(String(LabelConfigSetDevicePassword) + "***", MonitorSuccess);
 		  _devicePassword = value;
+		}
+	}
+
+	/**
+	 * Time an input must keep its new state to change, in milliseconds. (0 = no debounce)
+	 */
+	uint8_t getIoDebounce() const {
+
+	  return _ioDebounce;
+	}
+
+	void setIoDebounce(int value) {
+		if (value >= 0 && value <= 250 && value != _ioDebounce) {
+		  monitor.setMessage(LabelConfigSetIoDebounce + String(value), MonitorSuccess);
+		  _ioDebounce = value;
 		}
 	}
 
