@@ -221,7 +221,7 @@ If an OTA update fails, the device does not retry it until next reboot.
 
 ### Web server
 
-This library provides a web interface for visualization and configuration through a web server with basic authentication.
+This library provides a web interface for visualization and configuration through a web server with digest authentication (SHA-256).
 Web server is available in both Ethernet and Wifi mode.
 
 * Default static IP address for web server is `192.168.1.231`
@@ -241,7 +241,7 @@ Available web server entrypoints are:
 * `GET /favicon.ico` : Icon for HTML pages
 * `GET /publish` : Publish to MQTT device and inputs state
 
-**Note:** All pages require basic authentication !
+**Note:** All pages require digest authentication ! (`curl --digest`, see [Web interface](docs/web.md#security))
 
 
 ### LED

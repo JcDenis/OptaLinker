@@ -477,7 +477,7 @@ public:
 
 	void setDevicePassword(String value) {
 		if (value.length() <= MaxStringLength && !value.equals(_devicePassword)) {
-		  monitor.setMessage(LabelConfigSetDevicePassword + String(value), MonitorSuccess);
+		  monitor.setMessage(String(LabelConfigSetDevicePassword) + "***", MonitorSuccess);
 		  _devicePassword = value;
 		}
 	}
@@ -650,7 +650,7 @@ public:
 
 	void setNetworkPassword(String value) {
 		if (value.length() <= MaxStringLength && !value.equals(_networkPassword)) {
-		  monitor.setMessage(LabelConfigSetNetworkPassword + String(value), MonitorSuccess);
+		  monitor.setMessage(String(LabelConfigSetNetworkPassword) + "***", MonitorSuccess);
 		  _networkPassword = value;
 		}
 	}
@@ -698,7 +698,7 @@ public:
 
 	void setMqttPassword(String value) {
 		if (value.length() <= MaxStringLength && !value.equals(_mqttPassword)) {
-	  	monitor.setMessage(LabelConfigSetMqttPassword + value, MonitorSuccess);
+	  	monitor.setMessage(String(LabelConfigSetMqttPassword) + "***", MonitorSuccess);
 	  	_mqttPassword = value;
 	  }
 	}
