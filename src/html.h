@@ -28,36 +28,41 @@ const char web_begin_html[] = R"rawliteral(<!DOCTYPE html>
 
 :root {
   color-scheme: light dark;
-  --page: #e4eeea;
+  --page: #e8edf4;
   --face: #ffffff;
-  --lit: #dcf3ec;
-  --line: #b9cdc6;
-  --text: #2f414f;
-  --soft: #566976;
-  --teal: #1b7280;
-  --link: #1b7280;
-  --edge: #7d929c;
+  --lit: #d4dce7;
+  --line: #c3cfe0;
+  --text: #22324a;
+  --soft: #56657a;
+  --brand: #073d87;
+  --brand-dark: #052c63;
+  --link: #073d87;
+  --edge: #7d8a9c;
   --on: #1fae6e;
-  --off: #c3cfcc;
-  --warn: #ff914d;
+  --off: #c5cedb;
+  --warn: #ea7723;
   --name: #b84a00;
-  --bar: #2f414f;
+  --bar: #073d87;
+  --bar-soft: #b7c6dd;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #18222a;
-    --face: #22303a;
-    --lit: #1d4642;
-    --line: #3b4e5a;
-    --text: #e3ece9;
-    --soft: #a5b7bd;
-    --link: #6cc6d3;
-    --edge: #7b909a;
+    --page: #141c2a;
+    --face: #1d2839;
+    --lit: #1c3357;
+    --line: #34445e;
+    --text: #e3e9f2;
+    --soft: #a7b4c8;
+    --brand: #2f63ad;
+    --brand-dark: #244f8c;
+    --link: #7fa8e0;
+    --edge: #7b8aa0;
     --on: #3ddc93;
-    --off: #4b5e69;
+    --off: #48566e;
     --name: #ff914d;
-    --bar: #10181e;
+    --bar: #0d1a33;
+    --bar-soft: #a7b4c8;
   }
 }
 
@@ -108,7 +113,7 @@ h1 {
 
 #optaName {
   margin: 0 0 14px;
-  color: #c7dad4;
+  color: var(--bar-soft);
 }
 
 nav a {
@@ -120,7 +125,7 @@ nav a {
 }
 
 nav a:hover {
-  border-color: #c7dad4;
+  border-color: var(--bar-soft);
 }
 
 nav a[aria-current] {
@@ -152,14 +157,14 @@ button {
   font: inherit;
   font-weight: 600;
   color: #fff;
-  background: var(--teal);
+  background: var(--brand);
   border: 0;
   border-radius: 4px;
   cursor: pointer;
 }
 
 button:hover {
-  background: #145762;
+  background: var(--brand-dark);
 }
 
 button:disabled {
@@ -171,7 +176,7 @@ button:disabled {
   margin: 20px 0;
   padding: 12px 16px;
   background: var(--face);
-  border-left: 5px solid var(--teal);
+  border-left: 5px solid var(--brand);
 }
 
 .note.bad {
@@ -228,7 +233,7 @@ button:disabled {
   gap: 0 16px;
   padding: 12px 16px;
   color: #fff;
-  background: var(--teal);
+  background: var(--brand);
 }
 
 .plate p {
@@ -446,8 +451,8 @@ input:user-invalid {
 
 .choice input:checked + span {
   color: #fff;
-  background: var(--teal);
-  border-color: var(--teal);
+  background: var(--brand);
+  border-color: var(--brand);
 }
 
 .choice input:focus-visible + span {
@@ -464,7 +469,7 @@ input:user-invalid {
 .check input {
   width: 20px;
   height: 20px;
-  accent-color: var(--teal);
+  accent-color: var(--brand);
 }
 
 @media (max-width: 700px) {
