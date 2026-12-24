@@ -2,7 +2,7 @@ TODO
 ====
 * Add full MQTT OTA update (missing binary)
 
-OptaLinker 1.4.8 - dev
+OptaLinker 1.4.8 - 2026.12.24
 ======================
 * Web: colors of the pages around the blue of SPI Group (light and dark mode)
 * Web: new Info page: device (uptime, cause of the last reset), network (IP, mask, gateway, DNS, MAC, WiFi signal), time and MQTT (server, connections, last error, messages sent)
