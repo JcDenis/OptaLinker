@@ -109,6 +109,9 @@ public:
     // Display board setup message
     monitor.setMessage(LabelBoardSetup, MonitorAction);
 
+    // Cause of the last reset, read once before anything clears it
+    monitor.setMessage(LabelBoardResetReason + getResetReason(), MonitorInfo);
+
     // Setup watchdog timeout
     if (_timeout > mbed::Watchdog::get_instance().get_max_timeout()) {
       _timeout = mbed::Watchdog::get_instance().get_max_timeout();
@@ -465,6 +468,54 @@ public:
 
     // Change process state
     return state.setType(StateStop);
+  }
+
+  /**
+   * Get the cause of the last reset.
+   *
+   * @return  The cause as text
+   */
+  String getResetReason() {
+#if DEVICE_RESET_REASON
+    switch (mbed::ResetReason::get()) {
+      case RESET_REASON_POWER_ON:
+        return "power on";
+      case RESET_REASON_PIN_RESET:
+        return "reset button or power";
+      case RESET_REASON_BROWN_OUT:
+        return "low voltage";
+      case RESET_REASON_SOFTWARE:
+        return "software reboot";
+      case RESET_REASON_WATCHDOG:
+        return "watchdog";
+      case RESET_REASON_LOCKUP:
+        return "lockup";
+      case RESET_REASON_WAKE_LOW_POWER:
+        return "wake from low power";
+      case RESET_REASON_ACCESS_ERROR:
+        return "access error";
+      case RESET_REASON_BOOT_ERROR:
+        return "boot error";
+      case RESET_REASON_MULTIPLE:
+        return "multiple causes";
+      case RESET_REASON_PLATFORM:
+        return "platform";
+      default:
+        return "unknown";
+    }
+#else
+    return "unknown";
+#endif
+  }
+
+  /**
+   * Get time since boot, without the 49 days roll over of millis().
+   *
+   * @return  Seconds since boot
+   */
+  uint32_t getUptime() {
+
+    return (uint32_t)(rtos::Kernel::Clock::now().time_since_epoch().count() / 1000);
   }
 
   /**

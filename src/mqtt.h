@@ -141,6 +141,16 @@ private:
   uint32_t _watchdogLast = 0;
 
   /**
+   * Statistics for the web info page.
+   */
+  uint32_t _connectCount = 0;
+  uint32_t _connectFailCount = 0;
+  uint32_t _connectLast = 0;  // RTC time
+  int _connectError = 0;      // last MQTT library error
+  uint32_t _publishCount = 0;
+  uint32_t _publishLast = 0;  // RTC time
+
+  /**
    * Connect to MQTT server.
    */
   void connect() {
@@ -171,7 +181,9 @@ private:
 
     board.setFreeze();
     if (!_genericClient.connect((String("opta") + config.getDeviceId()).c_str(), config.getMqttUser().c_str(), config.getMqttPassword().c_str())) {
-      monitor.setMessage(LabelMqttBrokerFail, MonitorFail);
+      _connectFailCount++;
+      _connectError = (int)_genericClient.lastError();
+      monitor.setMessage(LabelMqttBrokerFail + String(" (error ") + _connectError + ", return code " + (int)_genericClient.returnCode() + ")", MonitorFail);
       board.unsetFreeze();
 
       return;
@@ -180,6 +192,8 @@ private:
 
     monitor.setMessage(LabelMqttBrokerSuccess, MonitorSuccess);
     _isConnected = 1;
+    _connectCount++;
+    _connectLast = (uint32_t)time(NULL);
 
     // Presence: replaces retained "offline" of last will
     _genericClient.publish((_baseTopic + "device/status").c_str(), "online", true, 1);
@@ -505,12 +519,30 @@ public:
    */
   uint8_t publishMessage(String topic, String message) {
     if(isConnected()) {
-      _genericClient.publish(topic.c_str(), message.c_str(), true, _publishQos);
+      if (_genericClient.publish(topic.c_str(), message.c_str(), true, _publishQos)) {
+        _publishCount++;
+        _publishLast = (uint32_t)time(NULL);
+      }
 
       return 1;
     }
 
     return 0;
+  }
+
+  /**
+   * Write MQTT statistics to a JSON object.
+   *
+   * @param   doc   The JSON object to fill
+   */
+  void writeStatsToJson(JsonObject doc) {
+    doc["connected"] = isConnected();
+    doc["connections"] = _connectCount;
+    doc["failures"] = _connectFailCount;
+    doc["lastConnection"] = _connectLast;
+    doc["lastError"] = _connectError;
+    doc["publications"] = _publishCount;
+    doc["lastPublication"] = _publishLast;
   }
 
   /**

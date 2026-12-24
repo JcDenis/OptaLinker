@@ -420,6 +420,49 @@ public:
 	 *
 	 * @return 	The host name
 	 */
+	IPAddress getGatewayIp() {
+
+	  return isEthernet() ? Ethernet.gatewayIP() : WiFi.gatewayIP();
+	}
+
+	IPAddress getSubnetMask() {
+
+	  return isEthernet() ? Ethernet.subnetMask() : WiFi.subnetMask();
+	}
+
+	IPAddress getDnsIp() {
+
+	  return isEthernet() ? Ethernet.dnsServerIP() : WiFi.dnsServerIP();
+	}
+
+	/**
+	 * Get the MAC address of the network interface in use.
+	 *
+	 * @return  The MAC address as text
+	 */
+	String getMacAddress() {
+	  uint8_t mac[6] = {0};
+	  if (isEthernet()) {
+	    Ethernet.MACAddress(mac);
+	  } else {
+	    WiFi.macAddress(mac);
+	  }
+	  char text[18];
+	  snprintf(text, sizeof(text), "%02X:%02X:%02X:%02X:%02X:%02X", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+
+	  return String(text);
+	}
+
+	/**
+	 * Get the WiFi signal strength.
+	 *
+	 * @return  dBm, 0 if not connected to a WiFi network
+	 */
+	int32_t getRssi() {
+
+	  return isStandard() && isConnected() ? WiFi.RSSI() : 0;
+	}
+
 	String getHostname() {
 	  char mac[6] = {0};
 	  mbed_mac_address(mac);

@@ -106,7 +106,7 @@ See [RS485](rs485.md).
 
 | JSON name | Values | Description |
 | --- | --- | --- |
-| `clearIo` | 0 ~ 1 | Web form only: 1 resets all inputs and outputs counters and timers when the form is saved |
+| `clearIo` | 0 ~ 1 | Web form only: 1 resets all inputs and outputs counters and timers when the form is saved. The web page always sends 0: counters are reset from the I/O page, without reboot |
 
 ## Reset
 

@@ -128,6 +128,16 @@ private:
               sendIo(client);
             } else if (webConnectRequest.startsWith("GET /device ")) {
               sendDevice(client);
+            } else if (webConnectRequest.startsWith("GET /info ")) {
+              sendPage(client, web_info_html);
+            } else if (webConnectRequest.startsWith("GET /log ")) {
+              sendPage(client, web_log_html);
+            } else if (webConnectRequest.startsWith("GET /system ")) {
+              sendSystem(client);
+            } else if (webConnectRequest.startsWith("GET /events ")) {
+              sendEvents(client);
+            } else if (webConnectRequest.startsWith("POST /reset ")) {
+              receiveReset(client, webConnectContentLength);
             } else if (webConnectRequest.startsWith("GET / ")) {
               sendHome(client);
             } else if (webConnectRequest.startsWith("GET /favicon.ico")) {
@@ -429,6 +439,121 @@ private:
    *
    * @param   client  The client
    */
+  void sendPage(Client *&client, const char *html) {
+    client->println("HTTP/1.1 200 OK");
+    client->println("Content-Type: text/html");
+    client->println("Connection: close");
+    client->println();
+    client->println(web_begin_html);
+    client->println(html);
+    client->println(web_end_html);
+  }
+
+
+  void sendJson(Client *&client, const String &json) {
+    client->println("HTTP/1.1 200 OK");
+    client->println("Content-Type: application/json");
+    client->println("Connection: close");
+    client->println();
+    client->println(json);
+  }
+
+
+  /**
+   * Send device, network, time and MQTT state for the info page.
+   *
+   * @param   client  The client
+   */
+  void sendSystem(Client *&client) {
+    JsonDocument doc;
+    doc["deviceId"] = config.getDeviceId();
+    doc["version"] = version.toString();
+    doc["name"] = board.getName();
+    doc["hostname"] = network.getHostname();
+    doc["otaState"] = version.getOtaState();
+    doc["otaVersion"] = version.getOtaVersion();
+    doc["uptime"] = board.getUptime();
+    doc["resetReason"] = board.getResetReason();
+    doc["expansions"] = io.getExpansionsNum() - 1;
+
+    doc["time"] = clock.toString();
+    doc["epoch"] = (uint32_t)time(NULL);
+    doc["gmt"] = config.getTimeOffset();
+    doc["timeServer"] = config.getTimeServer();
+
+    JsonObject net = doc["network"].to<JsonObject>();
+    net["type"] = network.isEthernet() ? "Ethernet" : (network.isAccessPoint() ? "WiFi access point" : "WiFi");
+    net["connected"] = network.isConnected();
+    net["dhcp"] = config.getNetworkDhcp();
+    net["ip"] = network.getLocalIp().toString();
+    net["subnet"] = network.getSubnetMask().toString();
+    net["gateway"] = network.getGatewayIp().toString();
+    net["dns"] = network.getDnsIp().toString();
+    net["mac"] = network.getMacAddress();
+    if (!network.isEthernet()) {
+      net["ssid"] = config.getNetworkSsid();
+      net["rssi"] = network.getRssi();
+    }
+
+    JsonObject mq = doc["mqtt"].to<JsonObject>();
+    mq["server"] = config.getMqttIp().toString();
+    mq["port"] = config.getMqttPort();
+    mq["user"] = config.getMqttUser();
+    mq["base"] = config.getMqttBase();
+    mq["interval"] = config.getMqttInterval();
+    mqtt.writeStatsToJson(mq);
+
+    String jsonString;
+    serializeJson(doc, jsonString);
+    sendJson(client, jsonString);
+  }
+
+
+  /**
+   * Send the last messages of the monitor.
+   *
+   * @param   client  The client
+   */
+  void sendEvents(Client *&client) {
+    sendJson(client, monitor.writeLogToJson());
+  }
+
+
+  /**
+   * Handle a request to reset counters, without reboot.
+   *
+   * Body: {"io":"all"} for all inputs and outputs, {"io":"I1.3"} for input 3 of expansion 1, {"io":"O0.2"} for output 2 of the main board.
+   *
+   * @param   client          The client
+   * @param   contentLength   The body length
+   */
+  void receiveReset(Client *&client, uint32_t contentLength) {
+    String body = "";
+    bool isDone = false;
+    JsonDocument doc;
+    if (readBody(client, contentLength, 64, body) && !deserializeJson(doc, body.c_str(), body.length())) {
+      const String target = doc["io"] | "";
+      if (target == "all") {
+        io.clearIo();
+        isDone = true;
+      } else if (target.length() > 3 && (target[0] == 'I' || target[0] == 'O') && target.indexOf('.') > 1) {
+        const int dot = target.indexOf('.');
+        const long e = target.substring(1, dot).toInt();
+        const long n = target.substring(dot + 1).toInt();
+        if (e >= 0 && e < 256 && n >= 0 && n < 256) {
+          isDone = io.clearOne((uint8_t)e, (uint8_t)n, target[0] == 'O') > 0;
+        }
+      }
+    }
+
+    client->println(isDone ? "HTTP/1.1 200 OK" : "HTTP/1.1 400 Bad Request");
+    client->println("Content-Type: application/json");
+    client->println("Connection: close");
+    client->println();
+    client->println(isDone ? "{\"status\":\"success\",\"message\":\"Counters reset\"}" : "{\"status\":\"error\",\"message\":\"Counters not reset\"}");
+  }
+
+
   void sendConfig(Client *&client) {
     client->println("HTTP/1.1 200 OK");
     client->println("Content-Type: application/json");

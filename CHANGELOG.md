@@ -5,6 +5,12 @@ TODO
 OptaLinker 1.4.8 - dev
 ======================
 * Web: colors of the pages around the blue of SPI Group (light and dark mode)
+* Web: new Info page: device (uptime, cause of the last reset), network (IP, mask, gateway, DNS, MAC, WiFi signal), time and MQTT (server, connections, last error, messages sent)
+* Web: new Log page: last messages of the device kept in memory (80 messages and 40 failures, warnings and successes), filter, download
+* Web: counters of one input or output, or of all, reset from the I/O page without reboot (`POST /reset`); the checkbox of the configuration page is removed
+* Web: configuration backup (configuration and names, without passwords) and restore in the configuration page
+* Web: `GET /system` and `GET /events` JSON entry points
+* Serial monitor: cause of the last reset at start, MQTT connection error codes
 
 OptaLinker 1.4.7 - 2026.12.21
 ======================

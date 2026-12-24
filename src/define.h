@@ -118,6 +118,18 @@
 #define OPTALINKER_MODBUS_POLL 50
 
 
+// Web log
+
+// Unit: messages. Default: 80. Action: last messages kept in memory for the web log page
+#define OPTALINKER_LOG_ALL 80
+
+// Unit: messages. Default: 40. Action: last failures, warnings and successes kept in memory for the web log page
+#define OPTALINKER_LOG_IMPORTANT 40
+
+// Unit: characters. Default: 96. Action: maximum length of a logged message
+#define OPTALINKER_LOG_TEXT 96
+
+
 // OTA update
 
 #define OPTALINKER_UPDATE_URL ""

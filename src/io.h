@@ -1025,6 +1025,32 @@ public:
   }
 
   /**
+   * Reset all counters (partial and total) of one input or output, and store them.
+   *
+   * @param   expansion   The expansion num
+   * @param   num         The input or output num
+   * @param   output      True for an output
+   *
+   * @return  1 on success, else 0
+   */
+  uint8_t clearOne(uint8_t expansion, uint8_t num, uint8_t output) {
+    if (expansion >= _expansionsNum || !_expansion[expansion].exists || num >= (output ? getMaxOutputNum() : getMaxInputNum())) {
+
+      return 0;
+    }
+    IoStruct &ios = output ? _expansion[expansion].output[num] : _expansion[expansion].input[num];
+    if (!ios.exists) {
+
+      return 0;
+    }
+    monitor.setMessage(LabelIoClearOne + String(output ? "O" : "I") + expansion + "." + num, MonitorInfo);
+    resetIo(ios, 1);
+    writeToFile();
+
+    return 1;
+  }
+
+  /**
    * Reset an io partial or full counters.
    *
    * @param   ios   An io instance

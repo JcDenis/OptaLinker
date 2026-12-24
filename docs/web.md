@@ -11,14 +11,47 @@ Only one client is served at a time, and the web server is stopped during an OTA
 
 | Entry point | Description |
 | --- | --- |
-| `GET /` | Inputs and outputs page: states, pulses and high time of each input and output, refreshed automatically |
+| `GET /` | I/O page: states, pulses and high time of each input and output, refreshed automatically, and reset of their counters |
+| `GET /info` | Info page: device, network, time and MQTT state |
+| `GET /log` | Log page: last messages of the device |
 | `GET /names` | Names of inputs and outputs page, saved without reboot |
-| `GET /device` | Configuration page |
+| `GET /device` | Configuration page, with backup and restore |
 | `GET /favicon.ico` | Icon |
 
-![Informations page](images/web-informations.png)
+![I/O page](images/web-informations.png)
 
 If the device does not answer (reboot, OTA update download), the page tells it, keeps the last values greyed out and tries again.
+
+Under the modules, **Reset counters** resets the pulses and hours on (partial and total, as also sent by MQTT and Modbus)
+of one input or output, or of all of them. A confirmation is asked, the device does not reboot.
+
+### Info
+
+![Info page](images/web-info.png)
+
+* Device: board, device id, host name, number of expansions, firmware and OTA update state, time since start, cause of the last reset.
+* Network: interface, state, WiFi network and signal, DHCP or static, IP, subnet mask, gateway, DNS, MAC address.
+* Time: device time, date, time server. The date is right once the time is synchronized from the time server.
+* MQTT: state, server, user, base topic, publish interval, number of connections and failures, last connection,
+  last connection error, number of messages sent and last message.
+
+The page is refreshed every 5 seconds.
+
+### Log
+
+![Log page](images/web-log.png)
+
+The device keeps its last messages in memory (the messages of the serial monitor, without the heartbeat),
+newest first: the last 80 messages, and the last 40 failures, warnings and successes so that frequent messages
+do not push them out. They are lost when the device reboots.
+
+* **Failures and warnings only** hides the other messages.
+* **Refresh** reloads the log every 5 seconds.
+* **Download** saves the log as a text file.
+
+Sizes can be changed with `OPTALINKER_LOG_ALL`, `OPTALINKER_LOG_IMPORTANT` and `OPTALINKER_LOG_TEXT` (message length) in `define.h`.
+
+### Configuration
 
 ![Configuration page](images/web-configuration.png)
 
@@ -28,7 +61,13 @@ If saving fails, the typed values stay in the form. After saving, the home page 
 
 The configuration page shows the current configuration (without passwords). Leave a password field empty to keep the current password.
 Saving the form stores the configuration and reboots the device.
-The "Reset all inputs and outputs counters" checkbox also resets all inputs and outputs counters (see [Inputs and outputs](io.md#reset)).
+
+**Backup**:
+
+* **Download backup** saves a JSON file with the configuration and the names of inputs and outputs, without passwords.
+* Choosing a backup file fills the form with its values (and keeps its names). Check them, mainly device id and IP addresses
+  when the backup comes from another device, then save: the names are saved first, then the configuration, and the device reboots.
+  The saved passwords are kept.
 
 ## JSON entry points
 
@@ -40,6 +79,9 @@ The "Reset all inputs and outputs counters" checkbox also resets all inputs and 
 | `POST /form` | Update configuration (JSON body), then reboot |
 | `POST /names` | Update names of inputs and outputs (JSON body) |
 | `GET /publish` | Publish device information and all inputs and outputs to MQTT |
+| `GET /system` | Device, network, time and MQTT state (info page) |
+| `GET /events` | Last messages of the device (log page) |
+| `POST /reset` | Reset counters of inputs and outputs (JSON body), no reboot |
 
 ### GET /data
 
@@ -87,6 +129,42 @@ One `e<expansion>` entry per detected expansion, with 16 inputs `i0`~`i15` and 8
 (`"exists": 0` for those the expansion does not have). Fields are described in [Inputs and outputs](io.md#values).
 
 A `name` field is added to inputs and outputs that have a name.
+
+### GET /system
+
+```json
+{
+  "deviceId": 3, "version": "1.4.8", "name": "Arduino OPTA Wifi -- AFX00002", "hostname": "OPTA-4F2A1C",
+  "otaState": 2, "otaVersion": 10407, "uptime": 273600, "resetReason": "software reboot", "expansions": 1,
+  "time": " 7:25:12", "epoch": 1798096712, "gmt": 1, "timeServer": "pool.ntp.org",
+  "network": { "type": "WiFi", "connected": 1, "dhcp": 1, "ip": "192.168.1.50", "subnet": "255.255.255.0",
+               "gateway": "192.168.1.1", "dns": "192.168.1.1", "mac": "A8:61:0A:1A:2B:3C", "ssid": "Workshop", "rssi": -61 },
+  "mqtt": { "server": "192.168.1.10", "port": 1883, "user": "opta", "base": "opta/", "interval": 60,
+            "connected": 1, "connections": 2, "failures": 1, "lastConnection": 1798093112, "lastError": -3,
+            "publications": 1542, "lastPublication": 1798096692 }
+}
+```
+
+* `uptime`: seconds since start. `resetReason`: power on, reset button or power, low voltage, software reboot, watchdog...
+* `epoch`, `lastConnection`, `lastPublication`: device clock, in its local time (time offset included), `0` if never.
+* `ssid` and `rssi` (dBm) only with WiFi. `lastError`: error of the MQTT library at the last failed connection.
+
+### GET /events
+
+```json
+{
+  "uptime": 273600000, "epoch": 1798096712,
+  "log": [ { "n": 41, "u": 273540000, "e": 1798096652, "t": 4, "m": "Web authentication failed" } ]
+}
+```
+
+Oldest message first. `n`: message number since start, `u`: milliseconds since start, `e`: device clock,
+`t`: type (1 info, 2 success, 3 failure, 4 warning, 5 action, 6 lock, 7 stop...), `m`: message (96 characters at most).
+
+### POST /reset
+
+* Body: `{"io":"all"}` for all inputs and outputs, `{"io":"I1.3"}` for input 3 of expansion 1, `{"io":"O0.2"}` for output 2 of the main board.
+* Resets partial and total pulses and times. Answer `200` `{"status":"success",...}`, or `400`. The device does not reboot.
 
 ### POST /names
 

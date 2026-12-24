@@ -339,6 +339,7 @@ constexpr char LabelOptaLinkerBenchmarkAverage[] = "Average of loops per second:
 // Monitor
 constexpr char LabelMonitorSetup[]     = "\n+—————————————————————————————————————+\n| Arduino Opta Industrial IoT gateway |\n+—————————————————————————————————————+\n";
 constexpr char LabelMonitorReceive[]   = "Receiving message from serial monitor: ";
+constexpr char LabelBoardResetReason[] = "Last reset cause: ";
 constexpr char LabelMonitorHeartbeat[] = "I'm alive";
 
 // Board
@@ -425,6 +426,7 @@ constexpr char LabelIoExpansionDmec[]   = "Arduino Pro Opta Ext D16O8E - AFX0000
 constexpr char LabelIoExpansionDsts[]   = "Arduino Pro Opta Ext D16O8S - AFX00006";
 constexpr char LabelIoExpansionAnalog[] = "Arduino Pro Opta Ext A06O2 - AFX00007 ";
 constexpr char LabelIoClear[]           = "Resetting all IO counters";
+constexpr char LabelIoClearOne[]        = "Resetting counters of ";
 constexpr char LabelIoStore[]           = "Storing inputs and outputs values to flash memory";
 
 // Network

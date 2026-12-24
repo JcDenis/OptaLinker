@@ -227,12 +227,18 @@ Web server is available in both Ethernet and Wifi mode.
 * Default static IP address for web server is `192.168.1.231`
 * Default user and password for web interface are `admin`:`admin` and can be changed in configuration.
 
-![Informations page](docs/images/web-informations.png)
+![I/O page](docs/images/web-informations.png)
 
 ![Configuration page](docs/images/web-configuration.png)
 
 Available web server entrypoints are:
-* `GET /` : HTML IO visualization page
+* `GET /` : HTML IO visualization page, with reset of counters
+* `GET /info` : HTML device, network, time and MQTT information page
+* `GET /log` : HTML page of the last messages of the device
+* `GET /names` : HTML names of inputs and outputs page
+* `GET /system` : json device, network, time and MQTT information
+* `GET /events` : json last messages of the device
+* `POST /reset` : reset counters of inputs and outputs, without reboot
 * `POST /form` : send new json data to this URL to udpate configuration
 * `GET /config` : json device configuration data
 * `GET /data` : json device information data

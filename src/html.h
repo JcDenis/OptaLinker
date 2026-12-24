@@ -299,6 +299,81 @@ button:disabled {
 
 /* Names page */
 
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 16px;
+  margin: 20px 0;
+}
+
+.card {
+  padding: 16px 18px;
+  background: var(--face);
+  border-top: 4px solid var(--brand);
+  border-radius: 4px;
+}
+
+.card h2 {
+  margin-bottom: 12px;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 14px;
+  margin: 0;
+}
+
+dt {
+  color: var(--soft);
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.log {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--face);
+}
+
+.log th, .log td {
+  padding: 6px 10px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+
+.log th {
+  background: var(--lit);
+}
+
+.log td:first-child {
+  white-space: nowrap;
+  color: var(--soft);
+}
+
+.log tr.bad td {
+  color: var(--name);
+  font-weight: 600;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.tools label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .names {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
@@ -522,7 +597,7 @@ input:user-invalid {
           <h1 id="optaId">Arduino Opta</h1>
           <p id="optaName">&nbsp;</p>
         </div>
-        <nav><a href="/">Informations</a><a href="/names">Names</a><a href="/device">Configuration</a></nav>
+        <nav><a href="/">I/O</a><a href="/info">Info</a><a href="/log">Log</a><a href="/names">Names</a><a href="/device">Configuration</a></nav>
       </div>
     </header>
     <main class="wrap">
@@ -580,6 +655,16 @@ const char web_home_html[] = R"rawliteral(
     <div><span id="mqttStatus" class="led"></span><span id="mqttText"></span> <button type="button" id="mqttPublish">Publish to MQTT</button> <span id="mqttResult" role="status"></span></div>
   </div>
   <div id="expansions"></div>
+  <details class="note">
+    <summary>Reset counters</summary>
+    <p>Pulses and hours on, partial and total, as also sent by MQTT and Modbus. The device does not reboot.</p>
+    <div class="tools">
+      <select id="resetIo" aria-label="Input or output"></select>
+      <button type="button" id="resetOne">Reset</button>
+      <button type="button" class="quiet" id="resetAll">Reset all</button>
+      <span id="resetResult" role="status"></span>
+    </div>
+  </details>
 </div>
 
 <script>
@@ -644,6 +729,19 @@ const char web_home_html[] = R"rawliteral(
     });
     $('expansions').replaceChildren(modules);
 
+    // List of inputs and outputs for reset, built once
+    if (!$('resetIo').options.length) {
+      Object.values(data.expansion || {}).forEach(exp => {
+        [['I', exp.input], ['O', exp.output]].forEach(([letter, ios]) => {
+          Object.values(ios || {}).filter(io => io.exists == 1).forEach(io => {
+            const key = letter + exp.id + '.' + io.id;
+            const option = add($('resetIo'), 'option', '', key + (io.name ? ' ' + io.name : ''));
+            option.value = key;
+          });
+        });
+      });
+    }
+
     $('opta').hidden = false;
     $('opta').className = '';
     $('optaWait').hidden = true;
@@ -680,6 +778,24 @@ const char web_home_html[] = R"rawliteral(
     setTimeout(getData, 2000);
   }
 
+  async function reset(target, text) {
+    if (!confirm(text)) return;
+    $('resetResult').textContent = '';
+    try {
+      const rsp = await fetch('/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ io: target })
+      });
+      if (!rsp.ok) throw new Error('HTTP ' + rsp.status);
+      $('resetResult').textContent = 'Counters reset';
+    } catch (error) {
+      $('resetResult').textContent = 'Counters not reset (' + error.message + ')';
+    }
+  }
+  $('resetOne').addEventListener('click', () => reset($('resetIo').value, 'Reset the counters of ' + $('resetIo').value + '?'));
+  $('resetAll').addEventListener('click', () => reset('all', 'Reset the counters of all inputs and outputs?'));
+
   $('mqttPublish').addEventListener('click', async () => {
     $('mqttPublish').disabled = true;
     try {
@@ -694,6 +810,213 @@ const char web_home_html[] = R"rawliteral(
   });
 
   getData();
+</script>
+)rawliteral";
+
+/**
+ * HTML contents for the device information web server page.
+ */
+const char web_info_html[] = R"rawliteral(
+<div class="note" id="optaWait" role="status">Loading device information.</div>
+
+<div class="cards" id="cards" hidden>
+  <section class="card"><h2>Device</h2><dl id="device"></dl></section>
+  <section class="card"><h2>Network</h2><dl id="network"></dl></section>
+  <section class="card"><h2>Time</h2><dl id="time"></dl></section>
+  <section class="card"><h2>MQTT</h2><dl id="mqtt"></dl></section>
+</div>
+
+<script>
+  // Same order as OtaType
+  const otaStates = ['not checked', 'update requested', 'up to date', 'updated', 'update in progress', 'update failed'];
+  // MQTT library errors (lwmqtt)
+  const mqttErrors = { '-1': 'buffer too short', '-3': 'can not connect to server', '-4': 'network timeout', '-5': 'network read failed', '-6': 'network write failed', '-9': 'unexpected answer', '-10': 'connection refused (login, password or client id)', '-13': 'no answer to ping' };
+
+  function toVersion(n) {
+    return [Math.floor(n / 10000), Math.floor(n / 100) % 100, n % 100].join('.');
+  }
+
+  function toDuration(s) {
+    const d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60;
+    return (d ? d + ' d ' : '') + (d || h ? h + ' h ' : '') + m + ' min';
+  }
+
+  // RTC of the device is set to its local time (time offset included), before synchronization it is wrong
+  function toDate(epoch) {
+    if (!epoch || epoch < 1700000000) return 'never';
+    return new Date(epoch * 1000).toISOString().replace('T', ' ').substring(0, 19);
+  }
+
+  function fill(id, rows) {
+    const dl = $(id);
+    dl.replaceChildren();
+    rows.forEach(([label, value]) => {
+      if (value === undefined || value === null || value === '') return;
+      add(dl, 'dt', '', label);
+      add(dl, 'dd', '', String(value));
+    });
+  }
+
+  function show(data) {
+    setDevice(data);
+    const ota = Number(data.otaState);
+    const online = Number(data.otaVersion);
+    fill('device', [
+      ['Board', data.name],
+      ['Device id', data.deviceId],
+      ['Host name', data.hostname],
+      ['Expansions', data.expansions],
+      ['Firmware', data.version],
+      ['Update', (otaStates[ota] || 'unknown') + (online && toVersion(online) !== data.version ? ', online version ' + toVersion(online) : '')],
+      ['Running since', toDuration(data.uptime)],
+      ['Last reset', data.resetReason]
+    ]);
+    const net = data.network || {};
+    fill('network', [
+      ['Interface', net.type],
+      ['State', net.connected ? 'connected' : 'disconnected'],
+      ['WiFi network', net.ssid],
+      ['Signal', net.rssi ? net.rssi + ' dBm' : ''],
+      ['Address', net.dhcp ? 'DHCP' : 'static'],
+      ['IP', net.ip],
+      ['Subnet mask', net.subnet],
+      ['Gateway', net.gateway],
+      ['DNS', net.dns],
+      ['MAC', net.mac]
+    ]);
+    fill('time', [
+      ['Device time', data.time + ' GMT' + (data.gmt < 0 ? '' : '+') + data.gmt],
+      ['Date', toDate(data.epoch)],
+      ['Time server', data.timeServer]
+    ]);
+    const mq = data.mqtt || {};
+    const used = mq.server && mq.server !== '0.0.0.0';
+    fill('mqtt', used ? [
+      ['State', mq.connected ? 'connected' : 'disconnected'],
+      ['Server', mq.server + ':' + mq.port],
+      ['User', mq.user || 'none'],
+      ['Base topic', mq.base],
+      ['Publish interval', mq.interval + ' s'],
+      ['Connections', mq.connections + (mq.failures ? ', ' + mq.failures + ' failed' : '')],
+      ['Last connection', toDate(mq.lastConnection)],
+      ['Last error', mq.failures ? (mqttErrors[mq.lastError] || 'error ' + mq.lastError) : ''],
+      ['Messages sent', mq.publications],
+      ['Last message', toDate(mq.lastPublication)]
+    ] : [['State', 'not used (no server)']]);
+    $('cards').hidden = false;
+    $('optaWait').hidden = true;
+  }
+
+  async function getSystem() {
+    try {
+      const rsp = await fetch('/system');
+      if (rsp.status === 401) {
+        $('optaWait').className = 'note bad';
+        $('optaWait').textContent = 'The login or password has changed. Reload this page to log in.';
+        $('optaWait').hidden = false;
+        return;
+      }
+      if (!rsp.ok) throw new Error('HTTP ' + rsp.status);
+      show(await rsp.json());
+    } catch (error) {
+      $('optaWait').className = 'note bad';
+      $('optaWait').textContent = 'The device does not answer (' + error.message + '). Trying again.';
+      $('optaWait').hidden = false;
+    }
+    setTimeout(getSystem, 5000);
+  }
+
+  getSystem();
+</script>
+)rawliteral";
+
+/**
+ * HTML contents for the log web server page.
+ */
+const char web_log_html[] = R"rawliteral(
+<div class="note" id="optaWait" role="status">Loading log.</div>
+
+<div id="logBox" hidden>
+  <p>Last messages of the device since its start, newest first. They are lost when the device reboots.</p>
+  <div class="tools">
+    <label class="check"><input type="checkbox" id="important">Failures and warnings only</label>
+    <label class="check"><input type="checkbox" id="auto" checked>Refresh</label>
+    <button type="button" class="quiet" id="download">Download</button>
+  </div>
+  <table class="log">
+    <thead><tr><th>Time</th><th>Message</th></tr></thead>
+    <tbody id="lines"></tbody>
+  </table>
+</div>
+
+<script>
+  // Same order as MonitorType
+  const types = ['', 'info', 'success', 'failure', 'warning', 'action', 'lock', 'stop', 'received', 'sent', 'config', 'plus', 'minus'];
+  const bad = [3, 4, 6, 7];
+  let log = { log: [] };
+
+  // Date of a message: RTC local time if synchronized, else time before now
+  function when(entry) {
+    if (entry.e > 1700000000 && log.epoch > 1700000000) {
+      return new Date(entry.e * 1000).toISOString().replace('T', ' ').substring(0, 19);
+    }
+    const s = Math.round((log.uptime - entry.u) / 1000);
+    return s < 60 ? s + ' s ago' : (s < 3600 ? Math.floor(s / 60) + ' min ago' : Math.floor(s / 3600) + ' h ago');
+  }
+
+  function render() {
+    const lines = document.createDocumentFragment();
+    log.log.slice().reverse()
+      .filter(entry => !$('important').checked || bad.includes(entry.t))
+      .forEach(entry => {
+        const tr = add(lines, 'tr', bad.includes(entry.t) ? 'bad' : '');
+        add(tr, 'td', '', when(entry));
+        add(tr, 'td', '', (types[entry.t] ? types[entry.t] + ': ' : '') + entry.m);
+      });
+    $('lines').replaceChildren(lines);
+  }
+
+  // The device serves one client at a time: requests are sent one after the other
+  let named = false;
+  async function getLog() {
+    try {
+      if (!named) {
+        const data = await fetch('/data');
+        if (data.ok) {
+          setDevice(await data.json());
+          named = true;
+        }
+      }
+      const rsp = await fetch('/events');
+      if (!rsp.ok) throw new Error('HTTP ' + rsp.status);
+      log = await rsp.json();
+      render();
+      $('logBox').hidden = false;
+      $('optaWait').hidden = true;
+    } catch (error) {
+      $('optaWait').className = 'note bad';
+      $('optaWait').textContent = 'The log could not be loaded (' + error.message + ').' + ($('auto').checked ? ' Trying again.' : '');
+      $('optaWait').hidden = false;
+    }
+  }
+
+  $('important').addEventListener('change', render);
+
+  $('download').addEventListener('click', () => {
+    const text = log.log.map(entry => when(entry) + '\t' + (types[entry.t] || '') + '\t' + entry.m).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text + '\n'], { type: 'text/plain' }));
+    a.download = 'optalinker-log.txt';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  // Auto refresh only while the box is checked
+  async function loop() {
+    if ($('auto').checked || !log.log.length) await getLog();
+    setTimeout(loop, 5000);
+  }
+  loop();
 </script>
 )rawliteral";
 
@@ -1022,8 +1345,19 @@ const char web_device_html[] = R"rawliteral(
         <label for="updateUrl">Firmware file URL (OTA update)</label>
         <input type="text" id="updateUrl">
       </div>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <h2>Backup</h2>
+    <div class="fields">
       <div class="field">
-        <label class="check"><input type="checkbox" id="clearIo">Reset all inputs and outputs counters</label>
+        <p>The backup file holds this configuration and the names of inputs and outputs, without the passwords: the saved passwords are kept on restore.</p>
+        <div class="tools">
+          <button type="button" class="quiet" id="backup">Download backup</button>
+          <label class="quiet"><input type="file" id="restore" accept=".json,application/json"></label>
+        </div>
+        <p id="restored" role="status"></p>
       </div>
     </div>
   </fieldset>
@@ -1099,6 +1433,13 @@ const char web_device_html[] = R"rawliteral(
     $('optaWait').hidden = false;
   }
 
+  function fillForm(values) {
+    texts.concat(numbers).forEach(name => { if (values[name] !== undefined) $(name).value = values[name]; });
+    choices.forEach(name => { if (values[name] !== undefined) form.elements[name].value = String(Number(values[name])); });
+    ips.forEach(name => { if (Array.isArray(values[name])) values[name].forEach((part, i) => { $(name + i).value = part; }); });
+    preset.value = [...preset.options].some(o => o.value === $('rs485EndChar').value) ? $('rs485EndChar').value : '-1';
+  }
+
   async function getConfig() {
     try {
       const response = await fetch('/config');
@@ -1106,10 +1447,7 @@ const char web_device_html[] = R"rawliteral(
       saved = await response.json();
       setDevice(saved);
 
-      texts.concat(numbers).forEach(name => { if (saved[name] !== undefined) $(name).value = saved[name]; });
-      choices.forEach(name => { if (saved[name] !== undefined) form.elements[name].value = String(Number(saved[name])); });
-      ips.forEach(name => saved[name].forEach((part, i) => { $(name + i).value = part; }));
-      preset.value = [...preset.options].some(o => o.value === $('rs485EndChar').value) ? $('rs485EndChar').value : '-1';
+      fillForm(saved);
 
       $('optaWait').hidden = true;
       form.hidden = false;
@@ -1128,7 +1466,7 @@ const char web_device_html[] = R"rawliteral(
 
   // All settings are required by the device, even those that are not displayed
   function readForm() {
-    const config = { clearIo: $('clearIo').checked ? 1 : 0 };
+    const config = { clearIo: 0 };
     texts.forEach(name => { config[name] = $(name).value; });
     numbers.forEach(name => { config[name] = number(name, saved[name]); });
     choices.forEach(name => { config[name] = choice(name); });
@@ -1169,10 +1507,62 @@ const char web_device_html[] = R"rawliteral(
     $('save').focus();
   });
 
+  // Backup: configuration as on the device (passwords are not sent by the device) and names
+  let restoredNames = null;
+  $('backup').addEventListener('click', async () => {
+    try {
+      const rsp = await fetch('/data');
+      if (!rsp.ok) throw new Error('HTTP ' + rsp.status);
+      const data = await rsp.json();
+      const names = {};
+      Object.values(data.expansion || {}).forEach(exp => {
+        [['I', exp.input], ['O', exp.output]].forEach(([letter, ios]) => {
+          Object.values(ios || {}).forEach(io => { if (io.exists == 1 && io.name) names[letter + exp.id + '.' + io.id] = io.name; });
+        });
+      });
+      const backup = { optalinker: saved.version || data.version, config: saved, names: names };
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }));
+      a.download = 'optalinker-' + saved.deviceId + '.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch (error) {
+      $('restored').textContent = 'Backup not made (' + error.message + ').';
+    }
+  });
+
+  $('restore').addEventListener('change', async () => {
+    const file = $('restore').files[0];
+    if (!file) return;
+    try {
+      const backup = JSON.parse(await file.text());
+      const values = backup.config || backup;
+      if (typeof values !== 'object' || values.deviceId === undefined) throw new Error('not an OptaLinker backup');
+      fillForm(values);
+      restoredNames = backup.names && typeof backup.names === 'object' ? backup.names : null;
+      refresh();
+      askConfirm(false);
+      $('restored').textContent = 'Backup loaded' + (restoredNames ? ' with ' + Object.keys(restoredNames).length + ' names' : '') + '. Check the values (device id, IP addresses), then save.';
+    } catch (error) {
+      $('restored').textContent = 'Backup not loaded (' + error.message + ').';
+    }
+    $('restore').value = '';
+  });
+
   $('confirmYes').addEventListener('click', async () => {
     askConfirm(false);
     $('save').disabled = true;
     try {
+      // Names of a restored backup are saved first: saving the configuration reboots the device
+      if (restoredNames) {
+        const names = await fetch('/names', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(restoredNames)
+        });
+        if (!names.ok) throw new Error('The names of the backup were refused.');
+        restoredNames = null;
+      }
       const response = await fetch('/form', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
