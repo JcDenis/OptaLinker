@@ -116,12 +116,27 @@ h1 {
   color: var(--bar-soft);
 }
 
+nav {
+  display: flex;
+}
+
 nav a {
   display: inline-block;
-  padding: 10px 14px;
+  padding: 10px 12px 8px;
   color: #fff;
   text-decoration: none;
   border-bottom: 4px solid transparent;
+}
+
+nav svg {
+  display: block;
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 nav a:hover {
@@ -597,7 +612,7 @@ input:user-invalid {
           <h1 id="optaId">Arduino Opta</h1>
           <p id="optaName">&nbsp;</p>
         </div>
-        <nav><a href="/">I/O</a><a href="/info">Info</a><a href="/log">Log</a><a href="/names">Names</a><a href="/device">Configuration</a></nav>
+        <nav><a href="/" title="Inputs and outputs" aria-label="Inputs and outputs"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="1"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="12" r="2"/><path d="M8 6V3M16 6V3M8 21v-3M16 21v-3"/></svg></a><a href="/info" title="Device information" aria-label="Device information"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></a><a href="/log" title="Device log" aria-label="Device log"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.5M4 12h.5M4 18h.5"/></svg></a><a href="/names" title="Names of inputs and outputs" aria-label="Names of inputs and outputs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-7 7z"/><circle cx="7.5" cy="8" r="1"/></svg></a><a href="/device" title="Device configuration" aria-label="Device configuration"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 10.3 21.9 10.3 21.9 13.7 19.4 13.7 18.4 16.1 20.2 17.8 17.8 20.2 16.1 18.4 13.7 19.4 13.7 21.9 10.3 21.9 10.3 19.4 7.9 18.4 6.2 20.2 3.8 17.8 5.6 16.1 4.6 13.7 2.1 13.7 2.1 10.3 4.6 10.3 5.6 7.9 3.8 6.2 6.2 3.8 7.9 5.6 10.3 4.6 10.3 2.1 13.7 2.1 13.7 4.6 16.1 5.6 17.8 3.8 20.2 6.2 18.4 7.9z"/><circle cx="12" cy="12" r="3"/></svg></a></nav>
       </div>
     </header>
     <main class="wrap">

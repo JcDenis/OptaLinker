@@ -10,6 +10,7 @@ OptaLinker 1.4.8 - dev
 * Web: counters of one input or output, or of all, reset from the I/O page without reboot (`POST /reset`); the checkbox of the configuration page is removed
 * Web: configuration backup (configuration and names, without passwords) and restore in the configuration page
 * Web: `GET /system` and `GET /events` JSON entry points
+* Web: menu with icons, full page names on hover
 * Serial monitor: cause of the last reset at start, MQTT connection error codes
 
 OptaLinker 1.4.7 - 2026.12.21

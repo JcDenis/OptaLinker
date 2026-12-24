@@ -9,6 +9,8 @@ Only one client is served at a time, and the web server is stopped during an OTA
 
 ## Pages
 
+The menu shows an icon for each page, its name appears on hover.
+
 | Entry point | Description |
 | --- | --- |
 | `GET /` | I/O page: states, pulses and high time of each input and output, refreshed automatically, and reset of their counters |
